@@ -38,6 +38,38 @@ function parse_items(string $type, mixed $raw): array
     return $out;
 }
 
+/** Catat barang yang belum dibuatkan promo; barang yang sudah ada di daftar dilewati. */
+function add_pending(int $uid, mixed $list): int
+{
+    if (!is_array($list) || !$list || count($list) > 100) throw new ApiError('Isi 1 sampai 100 barang', 422, ['items' => 'Isi 1 sampai 100 barang']);
+    $clean = [];
+    foreach (array_values($list) as $i => $r) {
+        $v = fn(string $k) => trim((string)(is_scalar($r[$k] ?? null) ? $r[$k] : ''));
+        if ($v('name') === '' || mb_strlen($v('name')) > 120 || mb_strlen($v('barcode')) > 64 || mb_strlen($v('note')) > 200)
+            throw new ApiError('Baris ' . ($i + 1) . ': nama barang wajib diisi (maks. 120 karakter)', 422, ['items' => 'Periksa baris ' . ($i + 1)]);
+        $clean[] = [$v('name'), $v('barcode'), $v('note')];
+    }
+    $n = 0;
+    foreach ($clean as [$name, $barcode, $note]) {
+        if (val('SELECT 1 FROM pending_items WHERE user_id=? AND lower(name)=lower(?) AND barcode=?', [$uid, $name, $barcode])) continue;
+        q('INSERT INTO pending_items (user_id,name,barcode,note) VALUES (?,?,?,?)', [$uid, $name, $barcode, $note]);
+        $n++;
+    }
+    return $n;
+}
+/** Hapus dari daftar "belum promo" barang yang benar-benar masuk ke promo yang baru disimpan. */
+function clear_pending(int $uid, string $ids, string $itemsJson): void
+{
+    $rows = json_decode($itemsJson, true) ?: [];
+    $used = [];
+    foreach ($rows as $r) foreach (['name' => 'barcode', 'buy' => 'buy_barcode', 'free' => 'free_barcode'] as $n => $b)
+        if (isset($r[$n])) $used[] = mb_strtolower($r[$n]) . "\0" . ($r[$b] ?? '');
+    foreach (array_slice(array_filter(array_map('intval', explode(',', $ids))), 0, 100) as $id) {
+        $p = row('SELECT name,barcode FROM pending_items WHERE id=? AND user_id=?', [$id, $uid]);
+        if ($p && in_array(mb_strtolower($p['name']) . "\0" . $p['barcode'], $used, true)) q('DELETE FROM pending_items WHERE id=?', [$id]);
+    }
+}
+
 /** Teks rincian barang untuk export. */
 function items_text(string $type, ?string $json): string
 {

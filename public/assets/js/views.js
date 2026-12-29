@@ -40,6 +40,7 @@ V.dashboard = () => {
     html: `<h1 class="h4 fw-bold mb-3">Halo, ${h(S.user.name.split(' ')[0])}</h1>
     ${S.banners.map(b => `<${b.link ? `a href="${h(b.link)}" target="_blank" rel="noopener"` : 'div'} class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body">${b.image_url ? `<img src="${h(b.image_url)}" alt="" style="width:96px;height:56px;object-fit:cover;border-radius:10px">` : `<span class="logo">${ic('megaphone')}</span>`}<div class="min0"><b>${h(b.title)}</b><div class="small text-secondary">${h(b.subtitle || '')}</div></div></${b.link ? 'a' : 'div'}>`).join('')}
     <div class="row g-3 mb-3">${stat(live.length, 'Promo aktif', 'ticket-percent', 'live')}${stat(soon.length, 'Segera berakhir', 'hourglass', 'soon')}${stat(expired.length, 'Sudah berakhir', 'calendar-x', 'expired')}${stat(upcoming.length, 'Akan datang', 'calendar-clock', 'upcoming')}</div>
+    <a class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body" href="#/pending"><span class="logo">${ic('package')}</span><div class="min0 flex-grow-1"><b>${S.pending.length} barang belum dipromo</b><div class="small text-secondary">Catat barang atau buatkan promonya</div></div>${ic('chevron-right')}</a>
     ${next ? `<div class="card hero mb-3"><div class="d-flex justify-content-between flex-wrap gap-3 align-items-center"><div class="min0"><div class="small opacity-75">Paling dekat berakhir</div><a href="#/promo/${next.id}" class="h5 fw-bold text-white d-block mb-1">${h(next.name)}</a><div>${h(next.merchant)} · ${h(discount(next))}</div></div>${countdown(next, true)}</div></div>`
         : (P.length ? '' : `<div class="card mb-3">${empty('ticket-percent', 'Belum ada promo', 'Catat promo pertamamu supaya tidak terlewat.', addBtn)}</div>`)}
     <div class="row g-3">
@@ -299,4 +300,26 @@ function addItem(data = {}) {
   row.innerHTML = `<div class="row g-2">${cols.map(([k, label, col, custom]) => { const bar = k.endsWith('barcode'), attr = custom || (bar ? 'maxlength="64" autocomplete="off"' : 'maxlength="120"'); return `<div class="${col}"><input class="form-control" data-k="${k}" type="${NUM_COLS.includes(k) ? 'number' : 'text'}" ${attr} ${bar ? '' : 'required'} placeholder="${label}" aria-label="${label}" value="${h(data[k] ?? (k.endsWith('_qty') ? 1 : ''))}"></div>`; }).join('')}</div>
     <button type="button" class="btn btn-link btn-sm text-danger p-0 mt-1" data-act="item-del">Hapus baris</button>`;
   $('#itemRows').append(row);
+}
+
+/* ---------- Barang yang belum dibuatkan promo ---------- */
+V.pending = () => ({
+  html: `<h1 class="h4 fw-bold mb-3">Barang belum dipromo</h1>
+  <form id="pendingForm" class="card p-3 mb-3" novalidate><div id="pendRows" class="d-grid gap-2">${pendingRow()}</div>
+    <div class="d-flex gap-2 mt-2 flex-wrap"><button type="button" class="btn btn-soft" data-act="pend-row">${ic('plus')}Tambah produk</button><button class="btn btn-primary ms-auto">${ic('save')}Catat</button></div></form>
+  ${S.pending.length ? `<div class="d-flex justify-content-between align-items-center gap-2 mb-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="pendAll"><label class="form-check-label" for="pendAll">Pilih semua (${S.pending.length})</label></div><button class="btn btn-accent" data-act="pend-promo">${ic('ticket-percent')}Buat promo</button></div>
+  <div class="card px-3">${S.pending.map(x => `<div class="row-item"><input class="form-check-input flex-shrink-0" type="checkbox" data-pick value="${x.id}" aria-label="Pilih ${h(x.name)}"><div class="min0 flex-grow-1"><div class="fw-bold text-break">${h(x.name)}</div><div class="small text-secondary text-break">${[x.barcode, x.note, 'dicatat ' + fmt(x.created_at, false)].filter(Boolean).map(h).join(' · ')}</div></div><button class="btn btn-soft btn-sm" data-act="pend-promo" data-id="${x.id}">Promo</button><button class="btn btn-soft btn-sm" data-act="pend-del" data-id="${x.id}" aria-label="Hapus">${ic('trash-2')}</button></div>`).join('')}</div>`
+      : `<div class="card">${empty('package', 'Belum ada barang', 'Catat barang yang belum dibuatkan promo di form atas.')}</div>`}`
+});
+function pendingRow() {
+  const f = (k, label, max, col) => `<div class="${col}"><input class="form-control" data-p="${k}" maxlength="${max}" placeholder="${label}" aria-label="${label}" autocomplete="off"></div>`;
+  return `<div class="row g-2">${f('name', 'Nama barang *', 120, 'col-12 col-md-5')}${f('barcode', 'Barcode (opsional)', 64, 'col-12 col-md-3')}${f('note', 'Catatan (opsional)', 200, 'col-12 col-md-4')}</div>`;
+}
+const addPendingRow = () => { if ($$('#pendRows > div').length < 100) $('#pendRows').insertAdjacentHTML('beforeend', pendingRow()); };
+function promoFromPending(list) {
+  promoForm(null);
+  const rows = list.map(x => ({ name: x.name, barcode: x.barcode }));
+  S.items = { percent: rows, amount: rows.map(r => ({ ...r })), bogo: list.map(x => ({ buy: x.name, buy_barcode: x.barcode })), min_spend: list.map(x => ({ free: x.name, free_barcode: x.barcode })) };
+  S.itemType = null; showItems();
+  $('#promoForm').insertAdjacentHTML('afterbegin', `<input type="hidden" name="pending_ids" value="${list.map(x => x.id).join(',')}">`);
 }

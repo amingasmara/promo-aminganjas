@@ -24,7 +24,7 @@ function authView(mode = 'login') {
 }
 
 /* ---------- Kerangka aplikasi ---------- */
-const NAV = [['dashboard', 'layout-dashboard', 'Dashboard'], ['promos', 'ticket-percent', 'Promo'], ['calendar', 'calendar-days', 'Kalender'], ['history', 'history', 'Riwayat'], ['categories', 'shapes', 'Kategori'], ['notifications', 'bell', 'Notifikasi'], ['settings', 'settings', 'Pengaturan']];
+const NAV = [['dashboard', 'layout-dashboard', 'Dashboard'], ['promos', 'ticket-percent', 'Promo'], ['calendar', 'calendar-days', 'Kalender'], ['pending', 'package', 'Belum Promo'], ['history', 'history', 'Riwayat'], ['categories', 'shapes', 'Kategori'], ['notifications', 'bell', 'Notifikasi'], ['settings', 'settings', 'Pengaturan']];
 function shell() {
   const u = S.user;
   $('#root').innerHTML = `<aside class="sidebar"><div class="brand"><img src="assets/icons/icon-192.png" alt="">${h(S.site)}</div><nav aria-label="Menu utama">
@@ -68,7 +68,7 @@ function render(keepScroll = false) {
 
 async function load() {
   const d = await api('data');
-  Object.assign(S, { user: d.user, promos: d.promos, categories: d.categories, banners: d.banners, vapid: d.vapid, site: d.site_name, emailEnabled: d.email_enabled });
+  Object.assign(S, { user: d.user, promos: d.promos, categories: d.categories, banners: d.banners, pending: d.pending, vapid: d.vapid, site: d.site_name, emailEnabled: d.email_enabled });
 }
 const refresh = async () => { await load(); render(true); };
 
@@ -182,10 +182,22 @@ Object.assign(ACT, {
 });
 // Scanner barcode mengirim Enter: pindah ke isian berikutnya, jangan simpan form
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || !e.target.dataset?.k?.endsWith('barcode')) return;
+  const d = e.target.dataset || {};
+  if (e.key !== 'Enter' || !(d.k?.endsWith('barcode') || d.p === 'barcode')) return;
   e.preventDefault();
-  const all = $$('#itemRows input'); (all[all.indexOf(e.target) + 1] || e.target).focus();
+  const all = $$(d.p ? '#pendRows input' : '#itemRows input'); (all[all.indexOf(e.target) + 1] || e.target).focus();
 });
+Object.assign(ACT, {
+  'pend-row': () => { addPendingRow(); $('#pendRows > :last-child input').focus(); },
+  async 'pend-del'(el) { if (!confirm('Hapus barang ini dari daftar?')) return; await api('pending.delete', { id: el.dataset.id }); await done('Barang dihapus'); },
+  'pend-promo': el => {
+    const ids = el.dataset.id ? [+el.dataset.id] : $$('[data-pick]:checked').map(i => +i.value);
+    if (!ids.length) return toast('Centang barang yang mau dipromokan', 'danger');
+    if (ids.length > 100) return toast('Maksimal 100 barang per promo', 'danger');
+    promoFromPending(S.pending.filter(x => ids.includes(x.id)));
+  },
+});
+document.addEventListener('change', e => { if (e.target.id === 'pendAll') $$('[data-pick]').forEach(i => i.checked = e.target.checked); });
 document.addEventListener('change', e => { if (e.target.id === 'f_discount_type') showItems(); });
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -229,6 +241,12 @@ const FORMS = {
     if ($('.is-invalid', f)) { $('.is-invalid', f).focus(); return; }
     try { const data = await fd(f); data.set('items', JSON.stringify(hasItems ? readItems() : [])); if (f.discount_type.value !== 'cashback') data.set('discount_value', ''); await api('promo.save', data); closeModal(); await done('Promo disimpan'); }
     catch (e) { Object.entries(e.fields || {}).forEach(([k, m]) => k === 'items' ? $('#itemErr').textContent = m : invalid(k, m)); throw e; }
+  },
+  async pendingForm(f) {
+    const items = $$('#pendRows > div', f).map(row => Object.fromEntries($$('[data-p]', row).map(i => [i.dataset.p, i.value.trim()]))).filter(r => r.name || r.barcode || r.note);
+    if (!items.length || items.some(r => !r.name)) return toast('Nama barang wajib diisi', 'danger');
+    const r = await api('pending.add', { items });
+    document.activeElement.blur(); await done(r.added ? `${r.added} barang dicatat` : 'Barang sudah ada di daftar');
   },
   async catForm(f) { await api(f.dataset.admin ? 'admin.category.save' : 'category.save', obj(f)); closeModal(); await done('Kategori disimpan'); },
   async reminderForm(f) { await api('reminder.add', { ...obj(f), id: f.dataset.id }); await done('Pengingat ditambahkan'); },
