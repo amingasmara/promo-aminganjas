@@ -1,0 +1,129 @@
+'use strict';
+const BODY = document.body;
+const S = { csrf: BODY.dataset.csrf, user: null, promos: [], categories: [], banners: [], rev: null, lastId: null, unread: 0, charts: [] };
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = n => `<i data-lucide="${h(n)}"></i>`;
+const icons = () => lucide.createIcons();
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+
+const DT = { percent: 'Persentase', amount: 'Potongan harga', cashback: 'Cashback', free_shipping: 'Gratis ongkir', bogo: 'Beli 1 gratis 1' };
+const ST = { active: 'Aktif', soon: 'Segera berakhir', expired: 'Berakhir', upcoming: 'Akan datang', used: 'Sudah digunakan', off: 'Nonaktif' };
+
+async function api(route, body, query = '') {
+  const opt = { headers: {}, credentials: 'same-origin' };
+  if (body !== undefined) {
+    opt.method = 'POST';
+    opt.headers['X-CSRF-Token'] = S.csrf;
+    if (body instanceof FormData) opt.body = body;
+    else { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  }
+  let res, data;
+  try { res = await fetch(`api.php?r=${route}${query}`, opt); data = await res.json(); }
+  catch { throw new Error('Tidak bisa terhubung ke server'); }
+  if (!res.ok) {
+    if ((res.status === 401 && route !== 'login') || res.status === 419) setTimeout(() => location.reload(), 1200);
+    const e = new Error(data.error || 'Gagal'); e.fields = data.fields || {}; throw e;
+  }
+  return data;
+}
+
+function toast(msg, type = 'success', title = '', link = '') {
+  const el = document.createElement('div');
+  el.className = 'toast border-0 shadow';
+  el.setAttribute('role', 'alert');
+  const icon = { success: 'circle-check', danger: 'circle-alert', info: 'bell' }[type];
+  el.innerHTML = `<div class="d-flex p-3 gap-2 align-items-start"><span class="text-${type === 'info' ? 'warning' : type}">${ic(icon)}</span>
+    <div class="flex-grow-1 min0">${title ? `<strong class="d-block">${h(title)}</strong>` : ''}${h(msg)}${link ? `<a class="d-block fw-bold" href="${h(link)}">Lihat</a>` : ''}</div>
+    <button class="btn-close" data-bs-dismiss="toast" aria-label="Tutup"></button></div>`;
+  $('#toasts').append(el); icons();
+  el.addEventListener('hidden.bs.toast', () => el.remove());
+  new bootstrap.Toast(el, { delay: type === 'info' ? 9000 : 3500 }).show();
+}
+const fail = e => toast(e.message, 'danger');
+
+function beep() {
+  try {
+    S.audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    S.audio.resume();
+    [880, 1175].forEach((f, i) => {
+      const o = S.audio.createOscillator(), g = S.audio.createGain(), t = S.audio.currentTime + i * .18;
+      o.frequency.value = f; g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .3);
+      o.connect(g).connect(S.audio.destination); o.start(t); o.stop(t + .32);
+    });
+  } catch { }
+}
+
+/* ---------- Waktu (mengikuti zona waktu pengguna) ---------- */
+const tz = () => S.user.timezone;
+const fmtCache = {};
+function parts(d) {
+  const f = fmtCache[tz()] ||= new Intl.DateTimeFormat('en-CA', { timeZone: tz(), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const o = Object.fromEntries(f.formatToParts(new Date(d)).map(p => [p.type, p.value]));
+  return { date: `${o.year}-${o.month}-${o.day}`, time: `${o.hour}:${o.minute}` };
+}
+const fmt = (d, withTime = true) => new Intl.DateTimeFormat('id-ID', { timeZone: tz(), day: 'numeric', month: 'short', year: 'numeric', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}) }).format(new Date(d));
+const today = () => parts(Date.now()).date;
+const addDays = (key, n) => new Date(Date.parse(key + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const keyLabel = (key, opt) => new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', ...opt }).format(new Date(key + 'T12:00:00Z'));
+
+function state(p) {
+  const now = Date.now();
+  if (p.used_at) return 'used';
+  if (p.status === 'nonaktif') return 'off';
+  if (Date.parse(p.ends_at) <= now) return 'expired';
+  if (Date.parse(p.starts_at) > now) return 'upcoming';
+  return Date.parse(p.ends_at) - now <= 3 * 864e5 ? 'soon' : 'active';
+}
+const isLive = p => ['active', 'soon'].includes(state(p));
+const pill = p => `<span class="pill st-${state(p)}">${ST[state(p)]}</span>`;
+const cat = id => S.categories.find(c => +c.id === +id) || { name: 'Tanpa kategori', color: '#6D4AFF', icon: 'tag' };
+const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
+function discount(p) {
+  const v = +p.discount_value;
+  switch (p.discount_type) {
+    case 'percent': return `Diskon ${v}%`;
+    case 'amount': return `Potongan ${rupiah(v)}`;
+    case 'cashback': return `Cashback ${v <= 100 ? v + '%' : rupiah(v)}`;
+    case 'free_shipping': return 'Gratis ongkir';
+    default: return 'Beli 1 gratis 1';
+  }
+}
+function cdParts(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]; }
+function cdText(ms) { const [d, hh, m, s] = cdParts(ms).map((v, i) => i ? String(v).padStart(2, '0') : v); return (d ? d + 'h ' : '') + `${hh}:${m}:${s}`; }
+function countdown(p, boxes = false) {
+  const st = state(p);
+  if (['expired', 'used', 'off'].includes(st)) return `<span class="text-secondary">${st === 'expired' ? 'Berakhir ' + fmt(p.ends_at, false) : ST[st]}</span>`;
+  const target = st === 'upcoming' ? p.starts_at : p.ends_at;
+  if (boxes) return `<div class="cd-boxes" data-cd="${h(target)}">${['Hari', 'Jam', 'Menit', 'Detik'].map(l => `<div><b>--</b><small>${l}</small></div>`).join('')}</div>`;
+  return `<span class="countdown" data-cd="${h(target)}" data-prefix="${st === 'upcoming' ? 'Mulai ' : ''}">--</span>`;
+}
+function tick() {
+  let crossed = false;
+  $$('[data-cd]').forEach(el => {
+    const ms = Date.parse(el.dataset.cd) - Date.now();
+    if (ms <= 0 && !el.dataset.done) { el.dataset.done = 1; crossed = true; }
+    if (el.classList.contains('cd-boxes')) cdParts(ms).forEach((v, i) => el.children[i].firstElementChild.textContent = String(v).padStart(2, '0'));
+    else el.textContent = el.dataset.prefix + cdText(ms);
+  });
+  return crossed;
+}
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch {
+    const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; (($('.modal.show')) || BODY).append(a); a.select();
+    const ok = document.execCommand('copy'); a.remove();
+    if (!ok) { prompt('Salin manual:', t); return false; }
+  }
+  return true;
+}
+function openModal(html) {
+  $('#modalContent').innerHTML = html; icons();
+  bootstrap.Modal.getOrCreateInstance('#modal').show();
+}
+const closeModal = () => bootstrap.Modal.getOrCreateInstance('#modal').hide();
+const modalHead = t => `<div class="modal-header"><h2 class="modal-title h5 fw-bold">${h(t)}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>`;
+const empty = (icon, title, text, action = '') => `<div class="empty"><div class="ico">${ic(icon)}</div><h3 class="h6 fw-bold text-body">${h(title)}</h3><p class="mb-3">${h(text)}</p>${action}</div>`;
+const addBtn = `<button class="btn btn-primary" data-act="new">${ic('plus')}Tambah promo</button>`;
