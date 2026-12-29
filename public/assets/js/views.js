@@ -12,7 +12,6 @@ function card(p) {
     <div class="promo-banner" style="--c:${h(c.color)}">
       ${p.banner_url ? `<img src="${h(p.banner_url)}" alt="" loading="lazy">` : `<span class="px-3">${h(discount(p))}</span>`}
       <a href="#/promo/${p.id}" class="cover" aria-label="${h(p.name)}"></a>
-      <button class="fav ${p.is_favorite ? 'on' : ''}" data-act="fav" data-id="${p.id}" title="Favorit">${ic('heart')}</button>
     </div>
     <div class="p-3 d-flex flex-column gap-2 flex-grow-1">
       <div class="d-flex gap-2 align-items-center">${logo(p)}<div class="min0"><a href="#/promo/${p.id}" class="fw-bold d-block text-truncate text-body">${h(p.name)}</a><div class="text-secondary small text-truncate">${h(p.merchant)} · ${h(c.name)}</div></div></div>
@@ -32,7 +31,7 @@ const panel = (title, list, msg, href) => `<div class="card p-3 h-100"><div clas
 /* ---------- Dashboard ---------- */
 V.dashboard = () => {
   const P = S.promos, live = P.filter(isLive).sort(byEnd), soon = P.filter(p => state(p) === 'soon').sort(byEnd);
-  const expired = P.filter(p => state(p) === 'expired').sort((a, b) => byEnd(b, a)), favs = P.filter(p => p.is_favorite).sort(byEnd);
+  const expired = P.filter(p => state(p) === 'expired').sort((a, b) => byEnd(b, a)), upcoming = P.filter(p => state(p) === 'upcoming').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const t = today();
   const todays = P.filter(p => p.status === 'aktif' && !p.used_at && (parts(p.starts_at).date === t || parts(p.ends_at).date === t)).sort(byEnd);
   const next = live[0];
@@ -40,7 +39,7 @@ V.dashboard = () => {
   return {
     html: `<h1 class="h4 fw-bold mb-3">Halo, ${h(S.user.name.split(' ')[0])}</h1>
     ${S.banners.map(b => `<${b.link ? `a href="${h(b.link)}" target="_blank" rel="noopener"` : 'div'} class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body">${b.image_url ? `<img src="${h(b.image_url)}" alt="" style="width:96px;height:56px;object-fit:cover;border-radius:10px">` : `<span class="logo">${ic('megaphone')}</span>`}<div class="min0"><b>${h(b.title)}</b><div class="small text-secondary">${h(b.subtitle || '')}</div></div></${b.link ? 'a' : 'div'}>`).join('')}
-    <div class="row g-3 mb-3">${stat(live.length, 'Promo aktif', 'ticket-percent', 'live')}${stat(soon.length, 'Segera berakhir', 'hourglass', 'soon')}${stat(expired.length, 'Sudah berakhir', 'calendar-x', 'expired')}${stat(favs.length, 'Favorit', 'heart', 'fav')}</div>
+    <div class="row g-3 mb-3">${stat(live.length, 'Promo aktif', 'ticket-percent', 'live')}${stat(soon.length, 'Segera berakhir', 'hourglass', 'soon')}${stat(expired.length, 'Sudah berakhir', 'calendar-x', 'expired')}${stat(upcoming.length, 'Akan datang', 'calendar-clock', 'upcoming')}</div>
     ${next ? `<div class="card hero mb-3"><div class="d-flex justify-content-between flex-wrap gap-3 align-items-center"><div class="min0"><div class="small opacity-75">Paling dekat berakhir</div><a href="#/promo/${next.id}" class="h5 fw-bold text-white d-block mb-1">${h(next.name)}</a><div>${h(next.merchant)} · ${h(discount(next))}</div></div>${countdown(next, true)}</div></div>`
         : (P.length ? '' : `<div class="card mb-3">${empty('ticket-percent', 'Belum ada promo', 'Catat promo pertamamu supaya tidak terlewat.', addBtn)}</div>`)}
     <div class="row g-3">
@@ -48,7 +47,7 @@ V.dashboard = () => {
       <div class="col-lg-6">${panel('Segera berakhir', soon, 'Aman, belum ada yang mendesak.', '#/promos?status=soon')}</div>
       <div class="col-lg-8"><div class="card p-3 h-100"><h2 class="h6 fw-bold">Statistik promo bulanan</h2><div style="height:260px"><canvas id="chart" aria-label="Grafik promo per bulan"></canvas></div></div></div>
       <div class="col-lg-4"><div class="card p-3 h-100"><div class="d-flex justify-content-between"><h2 class="h6 fw-bold">Kalender promo</h2><a class="small fw-bold" href="#/calendar">Buka</a></div>${calGrid(t.slice(0, 7), 'month', '', true)}</div></div>
-      <div class="col-lg-6">${panel('Promo favorit', favs, 'Tekan ikon hati pada promo untuk menyimpannya di sini.', '#/favorites')}</div>
+      <div class="col-lg-6">${panel('Akan datang', upcoming, 'Belum ada promo terjadwal.', '#/promos?status=upcoming')}</div>
       <div class="col-lg-6">${panel('Sudah berakhir', expired, 'Belum ada promo yang berakhir.', '#/history')}</div>
     </div>`,
     after() {
@@ -81,18 +80,16 @@ const resultHtml = () => grid(filtered(), empty('search-x', S.promos.length ? 'T
 V.promos = () => ({
   html: `<div class="d-flex justify-content-between align-items-center mb-3 gap-2"><h1 class="h4 fw-bold m-0">Semua promo</h1>${addBtn}</div>
   <div class="row g-2 mb-3">
-    <div class="col-12 col-lg-4"><input class="form-control" id="fq" type="search" placeholder="Cari nama, toko, kode, catatan" value="${h(F.q)}" data-filter="q"></div>
-    <div class="col-6 col-lg-2"><select class="form-select" data-filter="status">${opts([['', 'Semua status'], ['live', 'Sedang berlaku'], ['soon', 'Segera berakhir'], ['upcoming', 'Akan datang'], ['expired', 'Berakhir'], ['used', 'Digunakan'], ['off', 'Nonaktif'], ['fav', 'Favorit']], F.status)}</select></div>
+    <div class="col-12 col-lg-4"><input class="form-control" id="fq" type="search" placeholder="Cari nama, sistem asal, kode, catatan" value="${h(F.q)}" data-filter="q"></div>
+    <div class="col-6 col-lg-2"><select class="form-select" data-filter="status">${opts([['', 'Semua status'], ['live', 'Sedang berlaku'], ['soon', 'Segera berakhir'], ['upcoming', 'Akan datang'], ['expired', 'Berakhir'], ['off', 'Nonaktif']], F.status)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="category">${opts([['', 'Semua kategori'], ...S.categories.map(c => [c.id, c.name])], F.category)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="type">${opts([['', 'Semua jenis'], ...Object.entries(DT)], F.type)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="sort">${opts([['end_asc', 'Berakhir terdekat'], ['end_desc', 'Berakhir terjauh'], ['new', 'Terbaru'], ['name', 'Nama A–Z']], F.sort)}</select></div>
   </div><div id="results">${resultHtml()}</div>`
 });
-V.favorites = () => ({ html: `<h1 class="h4 fw-bold mb-3">Promo favorit</h1>${grid(S.promos.filter(p => p.is_favorite).sort(byEnd), empty('heart', 'Belum ada favorit', 'Tekan ikon hati pada promo yang ingin kamu pantau.', '<a class="btn btn-soft" href="#/promos">Lihat promo</a>'))}` });
-V.history = tab => {
-  const used = tab === 'used';
-  const list = S.promos.filter(p => used ? p.used_at : ['expired', 'off', 'used'].includes(state(p))).sort((a, b) => byEnd(b, a));
-  return { html: `<h1 class="h4 fw-bold mb-3">Riwayat promo</h1><div class="d-flex gap-2 mb-3"><a class="btn btn-soft ${used ? '' : 'active'}" href="#/history">Semua riwayat</a><a class="btn btn-soft ${used ? 'active' : ''}" href="#/history/used">Sudah digunakan</a></div>${grid(list, empty('history', 'Riwayat masih kosong', used ? 'Tandai promo sebagai digunakan dari halaman detailnya.' : 'Promo yang berakhir atau dipakai akan muncul di sini.'))}` };
+V.history = () => {
+  const list = S.promos.filter(p => ['expired', 'off', 'used'].includes(state(p))).sort((a, b) => byEnd(b, a));
+  return { html: `<h1 class="h4 fw-bold mb-3">Riwayat promo</h1>${grid(list, empty('history', 'Riwayat masih kosong', 'Promo yang sudah berakhir atau nonaktif akan muncul di sini.'))}` };
 };
 
 /* ---------- Kalender ---------- */
@@ -150,14 +147,11 @@ V.promo = id => {
         <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">${pill(p)}<span class="h5 fw-bold m-0" style="color:var(--accent)">${h(discount(p))}</span></div>
         <div class="small text-secondary mb-3">${fmt(p.starts_at, false)} – ${fmt(p.ends_at)}${p.quota ? ` · Kuota ${p.quota_left}/${p.quota}` : ''}</div>
         <div class="cd-plain mb-3">${countdown(p, ['active', 'soon', 'upcoming'].includes(st))}</div>
-        ${p.code ? `<div class="voucher mb-3"><div class="min0"><div class="small text-secondary">Kode voucher</div><code>${h(p.code)}</code></div><button class="btn btn-accent" data-act="copy" data-text="${h(p.code)}">${ic('copy')}Salin</button></div>` : ''}
+        ${p.code ? `<div class="voucher mb-3"><div class="min0"><div class="small text-secondary">Kode promo</div><code>${h(p.code)}</code></div></div>` : ''}
         ${p.description ? `<p style="white-space:pre-line">${h(p.description)}</p>` : ''}
         <h2 class="h6 fw-bold mt-3">Syarat dan ketentuan</h2><p style="white-space:pre-line" class="text-secondary">${h(p.terms || 'Tidak ada catatan syarat.')}</p>
         <div class="d-flex flex-wrap gap-2">
           ${p.url ? `<a class="btn btn-accent" href="${h(p.url)}" target="_blank" rel="noopener noreferrer">${ic('external-link')}Buka promo</a>` : ''}
-          <button class="btn btn-primary" data-act="used" data-id="${p.id}">${ic(p.used_at ? 'rotate-ccw' : 'check')}${p.used_at ? 'Batal digunakan' : 'Tandai digunakan'}</button>
-          <button class="btn btn-soft" data-act="share" data-id="${p.id}">${ic('share-2')}Bagikan</button>
-          <button class="btn btn-soft fav ${p.is_favorite ? 'on' : ''}" data-act="fav" data-id="${p.id}">${ic('heart')}Favorit</button>
           <button class="btn btn-soft" data-act="edit" data-id="${p.id}">${ic('pencil')}Edit</button>
           <button class="btn btn-soft" data-act="dup" data-id="${p.id}">${ic('copy')}Duplikasi</button>
           <button class="btn btn-outline-danger" data-act="del" data-id="${p.id}">${ic('trash-2')}Hapus</button>
@@ -253,18 +247,22 @@ function promoForm(p) {
   const file = (name, label, url) => `<div class="col-md-6"><label class="form-label" for="f_${name}">${label}</label><input class="form-control" id="f_${name}" type="file" name="${name}" accept="image/jpeg,image/png,image/webp,image/gif"><div class="invalid-feedback"></div><img data-preview="${name}" src="${h(url || '')}" alt="" class="mt-2 rounded ${url ? '' : 'd-none'}" style="max-height:80px;max-width:100%">${url ? `<div class="form-check"><input class="form-check-input" type="checkbox" name="remove_${name}" value="1" id="rm_${name}"><label class="form-check-label small" for="rm_${name}">Hapus gambar</label></div>` : ''}</div>`;
   openModal(`${modalHead(p ? 'Edit promo' : 'Tambah promo')}<form id="promoForm" class="d-flex flex-column min-vh-0 overflow-hidden" novalidate>
   <div class="modal-body"><div class="row g-3">${p ? `<input type="hidden" name="id" value="${p.id}">` : ''}
-    ${inp('name', 'Nama promo *', p?.name, 'required maxlength="160"')}${inp('merchant', 'Nama toko / merchant *', p?.merchant, 'required maxlength="120"')}
-    ${file('logo', 'Logo / foto toko', p?.logo_url)}${file('banner', 'Banner promo', p?.banner_url)}
+    ${inp('name', 'Nama promo *', p?.name, 'required maxlength="160"')}${inp('merchant', 'Dibuat di sistem *', p?.merchant, 'required maxlength="120" list="sistemList" placeholder="Nama kasir, marketplace, dll."')}
+    <datalist id="sistemList">${[...new Set(S.promos.map(x => x.merchant))].map(m => `<option value="${h(m)}">`).join('')}</datalist>
     <div class="col-md-6"><label class="form-label" for="f_discount_type">Jenis diskon *</label><select class="form-select" id="f_discount_type" name="discount_type">${opts(Object.entries(DT), p?.discount_type || 'percent')}</select><div class="invalid-feedback"></div></div>
     ${inp('discount_value', 'Nilai diskon (% atau Rp)', p ? +p.discount_value : '', 'type="number" min="0" step="any"')}
-    ${inp('code', 'Kode voucher', p?.code, 'maxlength="80"')}
-    <div class="col-md-6"><label class="form-label" for="f_category_id">Kategori</label><select class="form-select" id="f_category_id" name="category_id">${opts([['', 'Pilih kategori'], ...S.categories.map(c => [c.id, c.name])], p?.category_id || '')}</select></div>
     ${inp('start_date', 'Tanggal mulai *', s.date, 'type="date" required', 'col-md-4')}${inp('end_date', 'Tanggal berakhir *', e.date, 'type="date" required', 'col-md-4')}${inp('end_time', 'Jam berakhir *', e.time, 'type="time" required', 'col-md-4')}
+    ${p ? '' : area('notes', 'Catatan', '')}
+    <div class="col-12"><button type="button" class="btn btn-soft w-100" data-bs-toggle="collapse" data-bs-target="#moreFields" aria-expanded="false">${ic('chevron-down')}Detail lainnya</button></div>
+    <div class="col-12 collapse" id="moreFields"><div class="row g-3">
+    ${inp('code', 'Kode promo', p?.code, 'maxlength="80"')}
+    <div class="col-md-6"><label class="form-label" for="f_category_id">Kategori</label><select class="form-select" id="f_category_id" name="category_id">${opts([['', 'Pilih kategori'], ...S.categories.map(c => [c.id, c.name])], p?.category_id || '')}</select></div>
+    ${file('logo', 'Logo', p?.logo_url)}${file('banner', 'Banner promo', p?.banner_url)}
     ${area('description', 'Deskripsi', p?.description)}${area('terms', 'Syarat dan ketentuan', p?.terms)}
-    ${inp('url', 'Link website promo', p?.url, 'inputmode="url" placeholder="https://"', 'col-12')}
+    ${inp('url', 'Link promo di sistem asal', p?.url, 'inputmode="url" placeholder="https://"', 'col-12')}
     ${inp('quota', 'Total kuota (opsional)', p?.quota, 'type="number" min="0"', 'col-6 col-md-4')}${inp('quota_left', 'Sisa kuota', p?.quota_left, 'type="number" min="0"', 'col-6 col-md-4')}
     <div class="col-md-4"><label class="form-label" for="f_status">Status</label><select class="form-select" id="f_status" name="status">${opts([['aktif', 'Aktif'], ['nonaktif', 'Nonaktif']], p?.status || 'aktif')}</select></div>
-    ${p ? '' : area('notes', 'Catatan pribadi', '')}
+    </div></div>
   </div></div>
   <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">${ic('save')}Simpan</button></div></form>`);
 }

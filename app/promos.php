@@ -39,7 +39,7 @@ function validate_promo(array $in, array $user): array
     $e = [];
     $d = ['name' => $s('name'), 'merchant' => $s('merchant'), 'code' => $s('code'), 'description' => $s('description'),
         'terms' => $s('terms'), 'notes' => $s('notes'), 'discount_type' => $s('discount_type')];
-    foreach (['name' => [160, 'Nama promo'], 'merchant' => [120, 'Nama toko']] as $k => [$max, $label]) {
+    foreach (['name' => [160, 'Nama promo'], 'merchant' => [120, 'Sistem asal']] as $k => [$max, $label]) {
         if ($d[$k] === '') $e[$k] = "$label wajib diisi";
         elseif (mb_strlen($d[$k]) > $max) $e[$k] = "$label maksimal $max karakter";
     }

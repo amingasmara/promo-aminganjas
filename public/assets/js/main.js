@@ -24,7 +24,7 @@ function authView(mode = 'login') {
 }
 
 /* ---------- Kerangka aplikasi ---------- */
-const NAV = [['dashboard', 'layout-dashboard', 'Dashboard'], ['promos', 'ticket-percent', 'Promo'], ['calendar', 'calendar-days', 'Kalender'], ['favorites', 'heart', 'Favorit'], ['history', 'history', 'Riwayat'], ['categories', 'shapes', 'Kategori'], ['notifications', 'bell', 'Notifikasi'], ['settings', 'settings', 'Pengaturan']];
+const NAV = [['dashboard', 'layout-dashboard', 'Dashboard'], ['promos', 'ticket-percent', 'Promo'], ['calendar', 'calendar-days', 'Kalender'], ['history', 'history', 'Riwayat'], ['categories', 'shapes', 'Kategori'], ['notifications', 'bell', 'Notifikasi'], ['settings', 'settings', 'Pengaturan']];
 function shell() {
   const u = S.user;
   $('#root').innerHTML = `<aside class="sidebar"><div class="brand"><img src="assets/icons/icon-192.png" alt="">${h(S.site)}</div><nav aria-label="Menu utama">
@@ -208,7 +208,7 @@ const FORMS = {
   searchForm(f) { F.q = f.q.value; Object.assign(F, { status: '', category: '', type: '' }); if (location.hash === '#/promos') render(); else location.hash = '#/promos'; },
   async promoForm(f) {
     $$('.is-invalid', f).forEach(x => x.classList.remove('is-invalid'));
-    const invalid = (name, msg) => { const i = f.elements[name]; if (!i) return; i.classList.add('is-invalid'); const fb = i.parentElement.querySelector('.invalid-feedback'); if (fb) fb.textContent = msg; };
+    const invalid = (name, msg) => { const i = f.elements[name]; if (!i) return; i.classList.add('is-invalid'); i.closest('.collapse')?.classList.add('show'); const fb = i.parentElement.querySelector('.invalid-feedback'); if (fb) fb.textContent = msg; };
     for (const i of f.elements) if (i.name && !i.checkValidity()) invalid(i.name, i.validity.valueMissing ? 'Wajib diisi' : 'Isian tidak valid');
     for (const k of ['logo', 'banner']) if (f.elements[k].files[0]?.size > 12 * 1048576) invalid(k, 'Maksimal 12 MB');
     if (f.end_date.value && f.end_date.value < f.start_date.value) invalid('end_date', 'Harus setelah tanggal mulai');

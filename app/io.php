@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const EXPORT_COLS = ['name' => 'Nama Promo', 'merchant' => 'Toko', 'category' => 'Kategori', 'code' => 'Kode Voucher', 'discount_type' => 'Jenis Diskon',
+const EXPORT_COLS = ['name' => 'Nama Promo', 'merchant' => 'Sistem Asal', 'category' => 'Kategori', 'code' => 'Kode Promo', 'discount_type' => 'Jenis Diskon',
     'discount_value' => 'Nilai Diskon', 'start_date' => 'Tanggal Mulai', 'end_date' => 'Tanggal Berakhir', 'end_time' => 'Jam Berakhir',
     'description' => 'Deskripsi', 'terms' => 'Syarat', 'url' => 'Link', 'status' => 'Status', 'notes' => 'Catatan', 'quota' => 'Kuota', 'quota_left' => 'Sisa Kuota'];
 
@@ -128,6 +128,7 @@ function import_table(array $table, array $user): array
     if (count($table) < 2) throw new ApiError('File kosong. Gunakan format yang sama dengan hasil export.');
     if (count($table) > 1001) throw new ApiError('Maksimal 1000 baris per import');
     $labels = []; foreach (EXPORT_COLS as $k => $l) { $labels[mb_strtolower($l)] = $k; $labels[$k] = $k; }
+    $labels['toko'] = 'merchant'; $labels['kode voucher'] = 'code';
     $head = array_map(fn($h) => $labels[mb_strtolower(trim($h))] ?? null, $table[0]);
     if (!in_array('name', $head, true) || !in_array('end_date', $head, true)) throw new ApiError('Kolom "Nama Promo" dan "Tanggal Berakhir" wajib ada');
     $types = []; foreach (DISCOUNT_TYPES as $k => $l) { $types[mb_strtolower($l)] = $k; $types[$k] = $k; }
