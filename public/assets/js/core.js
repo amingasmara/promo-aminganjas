@@ -78,6 +78,7 @@ function state(p) {
 }
 const isLive = p => ['active', 'soon'].includes(state(p));
 const pill = p => `<span class="pill st-${state(p)}">${ST[state(p)]}</span>`;
+const place = p => [p.store, p.merchant].filter(Boolean).join(' · ');
 const cat = id => S.categories.find(c => +c.id === +id) || { name: 'Tanpa kategori', color: '#6D4AFF', icon: 'tag' };
 const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
 function itemText(type, r) {

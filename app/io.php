@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const EXPORT_COLS = ['name' => 'Nama Promo', 'merchant' => 'Sistem Asal', 'category' => 'Kategori', 'code' => 'Kode Promo', 'discount_type' => 'Jenis Diskon',
+const EXPORT_COLS = ['name' => 'Nama Promo', 'store' => 'Nama Toko', 'merchant' => 'Sistem Asal', 'category' => 'Kategori', 'code' => 'Kode Promo', 'discount_type' => 'Jenis Diskon',
     'discount_value' => 'Nilai Diskon', 'start_date' => 'Tanggal Mulai', 'end_date' => 'Tanggal Berakhir', 'end_time' => 'Jam Berakhir',
     'description' => 'Deskripsi', 'terms' => 'Syarat', 'url' => 'Link', 'status' => 'Status', 'notes' => 'Catatan', 'quota' => 'Kuota', 'quota_left' => 'Sisa Kuota', 'detail' => 'Rincian Barang'];
 
@@ -146,7 +146,7 @@ function import_table(array $table, array $user): array
         $in['end_time'] = preg_match('/^(\d{1,2})[:.](\d{2})/', $t, $m) ? sprintf('%02d:%02d', $m[1], $m[2]) : '23:59';
         try {
             $d = validate_promo($in, $user);
-            if (val('SELECT 1 FROM promos WHERE user_id=? AND name=? AND merchant=? AND ends_at=?', [$user['id'], $d['name'], $d['merchant'], $d['ends_at']])) { $skipped++; continue; }
+            if (val('SELECT 1 FROM promos WHERE user_id=? AND name=? AND merchant=? AND ends_at=? AND store=?', [$user['id'], $d['name'], $d['merchant'], $d['ends_at'], $d['store'] ?? ''])) { $skipped++; continue; }
             try { $list = parse_items((string)$d['discount_type'], $d['items']); } catch (ApiError) { $list = []; }
             $d['items'] = $list ? json_encode($list, JSON_UNESCAPED_UNICODE) : null;
             $d['category_id'] = category_by_name((int)$user['id'], $in['category'] ?? '');
@@ -157,7 +157,7 @@ function import_table(array $table, array $user): array
     return ['imported' => $ok, 'skipped' => $skipped, 'errors' => array_slice($errors, 0, 20)];
 }
 
-const BACKUP_FIELDS = ['name', 'merchant', 'code', 'description', 'discount_type', 'discount_value', 'starts_at', 'ends_at', 'terms', 'url', 'status', 'quota', 'quota_left', 'is_favorite', 'used_at', 'notes', 'items'];
+const BACKUP_FIELDS = ['name', 'store', 'merchant', 'code', 'description', 'discount_type', 'discount_value', 'starts_at', 'ends_at', 'terms', 'url', 'status', 'quota', 'quota_left', 'is_favorite', 'used_at', 'notes', 'items'];
 
 function make_backup(array $user): array
 {
@@ -219,7 +219,7 @@ function restore_backup(array $data, array $user, bool $replace): array
         foreach ($data['promos'] as $p) {
             $start = valid_utc($p['starts_at'] ?? null); $end = valid_utc($p['ends_at'] ?? null);
             if (!$start || !$end || empty($p['name']) || empty($p['merchant']) || !isset(DISCOUNT_TYPES[$p['discount_type'] ?? ''])) { $skipped++; continue; }
-            if (val('SELECT 1 FROM promos WHERE user_id=? AND name=? AND merchant=? AND ends_at=?', [$uid, $p['name'], $p['merchant'], $end])) { $skipped++; continue; }
+            if (val('SELECT 1 FROM promos WHERE user_id=? AND name=? AND merchant=? AND ends_at=? AND store=?', [$uid, $p['name'], $p['merchant'], $end, (string)($p['store'] ?? '')])) { $skipped++; continue; }
             $d = [];
             foreach (BACKUP_FIELDS as $k) $d[$k] = is_scalar($p[$k] ?? null) ? $p[$k] : null;
             $d['starts_at'] = $start; $d['ends_at'] = $end;
@@ -228,6 +228,7 @@ function restore_backup(array $data, array $user, bool $replace): array
             $d['status'] = $d['status'] === 'nonaktif' ? 'nonaktif' : 'aktif';
             $d['is_favorite'] = $d['is_favorite'] ? 1 : 0;
             $d['discount_value'] = (float)$d['discount_value'];
+            $d['store'] = mb_substr((string)$d['store'], 0, 120);
             $d['category_id'] = category_by_name($uid, (string)($p['category'] ?? ''));
             foreach (['logo', 'banner'] as $k) if (!empty($p[$k . '_data']) && is_string($p[$k . '_data'])) $d[$k] = store_image_bytes((string)base64_decode($p[$k . '_data']));
             $id = insert_promo($uid, $d);

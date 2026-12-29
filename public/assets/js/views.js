@@ -14,7 +14,7 @@ function card(p) {
       <a href="#/promo/${p.id}" class="cover" aria-label="${h(p.name)}"></a>
     </div>
     <div class="p-3 d-flex flex-column gap-2 flex-grow-1">
-      <div class="d-flex gap-2 align-items-center">${logo(p)}<div class="min0"><a href="#/promo/${p.id}" class="fw-bold d-block text-truncate text-body">${h(p.name)}</a><div class="text-secondary small text-truncate">${h(p.merchant)} · ${h(c.name)}</div></div></div>
+      <div class="d-flex gap-2 align-items-center">${logo(p)}<div class="min0"><a href="#/promo/${p.id}" class="fw-bold d-block text-truncate text-body">${h(p.name)}</a><div class="text-secondary small text-truncate">${h(place(p))} · ${h(c.name)}</div></div></div>
       <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">${pill(p)}<span class="fw-bold" style="color:var(--accent)">${h(discount(p))}</span></div>
       <div class="small d-flex align-items-center gap-1">${ic('clock')}${countdown(p)}</div>
       <div class="d-flex gap-1 mt-auto pt-1">
@@ -25,7 +25,7 @@ function card(p) {
     </div></article></div>`;
 }
 const grid = (list, emptyHtml) => list.length ? `<div class="row g-3">${list.map(card).join('')}</div>` : `<div class="card">${emptyHtml}</div>`;
-const miniRow = p => `<a class="row-item" href="#/promo/${p.id}">${logo(p)}<div class="min0 flex-grow-1"><div class="fw-bold text-truncate">${h(p.name)}</div><div class="small text-secondary text-truncate">${h(p.merchant)} · ${h(discount(p))}</div></div><div class="small text-end">${countdown(p)}</div></a>`;
+const miniRow = p => `<a class="row-item" href="#/promo/${p.id}">${logo(p)}<div class="min0 flex-grow-1"><div class="fw-bold text-truncate">${h(p.name)}</div><div class="small text-secondary text-truncate">${h(place(p))} · ${h(discount(p))}</div></div><div class="small text-end">${countdown(p)}</div></a>`;
 const panel = (title, list, msg, href) => `<div class="card p-3 h-100"><div class="d-flex justify-content-between"><h2 class="h6 fw-bold">${title}</h2>${href ? `<a class="small fw-bold" href="${href}">Semua</a>` : ''}</div>${list.length ? list.slice(0, 5).map(miniRow).join('') : `<div class="text-secondary small py-3 text-center">${msg}</div>`}</div>`;
 
 /* ---------- Dashboard ---------- */
@@ -41,7 +41,7 @@ V.dashboard = () => {
     ${S.banners.map(b => `<${b.link ? `a href="${h(b.link)}" target="_blank" rel="noopener"` : 'div'} class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body">${b.image_url ? `<img src="${h(b.image_url)}" alt="" style="width:96px;height:56px;object-fit:cover;border-radius:10px">` : `<span class="logo">${ic('megaphone')}</span>`}<div class="min0"><b>${h(b.title)}</b><div class="small text-secondary">${h(b.subtitle || '')}</div></div></${b.link ? 'a' : 'div'}>`).join('')}
     <div class="row g-3 mb-3">${stat(live.length, 'Promo aktif', 'ticket-percent', 'live')}${stat(soon.length, 'Segera berakhir', 'hourglass', 'soon')}${stat(expired.length, 'Sudah berakhir', 'calendar-x', 'expired')}${stat(upcoming.length, 'Akan datang', 'calendar-clock', 'upcoming')}</div>
     <a class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body" href="#/pending"><span class="logo">${ic('package')}</span><div class="min0 flex-grow-1"><b>${S.pending.length} barang belum dipromo</b><div class="small text-secondary">Catat barang atau buatkan promonya</div></div>${ic('chevron-right')}</a>
-    ${next ? `<div class="card hero mb-3"><div class="d-flex justify-content-between flex-wrap gap-3 align-items-center"><div class="min0"><div class="small opacity-75">Paling dekat berakhir</div><a href="#/promo/${next.id}" class="h5 fw-bold text-white d-block mb-1">${h(next.name)}</a><div>${h(next.merchant)} · ${h(discount(next))}</div></div>${countdown(next, true)}</div></div>`
+    ${next ? `<div class="card hero mb-3"><div class="d-flex justify-content-between flex-wrap gap-3 align-items-center"><div class="min0"><div class="small opacity-75">Paling dekat berakhir</div><a href="#/promo/${next.id}" class="h5 fw-bold text-white d-block mb-1">${h(next.name)}</a><div>${h(place(next))} · ${h(discount(next))}</div></div>${countdown(next, true)}</div></div>`
         : (P.length ? '' : `<div class="card mb-3">${empty('ticket-percent', 'Belum ada promo', 'Catat promo pertamamu supaya tidak terlewat.', addBtn)}</div>`)}
     <div class="row g-3">
       <div class="col-lg-6">${panel('Promo hari ini', todays, 'Tidak ada promo yang mulai atau berakhir hari ini.')}</div>
@@ -65,7 +65,7 @@ V.dashboard = () => {
 function filtered() {
   const q = F.q.trim().toLowerCase();
   const list = S.promos.filter(p => {
-    if (q && ![p.name, p.merchant, p.code, p.description, p.notes, ...(p.items || []).map(r => itemText(p.discount_type, r)), cat(p.category_id).name].join(' ').toLowerCase().includes(q)) return false;
+    if (q && ![p.name, p.store, p.merchant, p.code, p.description, p.notes, ...(p.items || []).map(r => itemText(p.discount_type, r)), cat(p.category_id).name].join(' ').toLowerCase().includes(q)) return false;
     if (F.status === 'live' ? !isLive(p) : F.status === 'fav' ? !p.is_favorite : F.status && state(p) !== F.status) return false;
     if (F.category && +p.category_id !== +F.category) return false;
     return !F.type || p.discount_type === F.type;
@@ -81,7 +81,7 @@ const resultHtml = () => grid(filtered(), empty('search-x', S.promos.length ? 'T
 V.promos = () => ({
   html: `<div class="d-flex justify-content-between align-items-center mb-3 gap-2"><h1 class="h4 fw-bold m-0">Semua promo</h1>${addBtn}</div>
   <div class="row g-2 mb-3">
-    <div class="col-12 col-lg-4"><input class="form-control" id="fq" type="search" placeholder="Cari nama, sistem asal, kode, catatan" value="${h(F.q)}" data-filter="q"></div>
+    <div class="col-12 col-lg-4"><input class="form-control" id="fq" type="search" placeholder="Cari nama, toko, barang, kode, catatan" value="${h(F.q)}" data-filter="q"></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="status">${opts([['', 'Semua status'], ['live', 'Sedang berlaku'], ['soon', 'Segera berakhir'], ['upcoming', 'Akan datang'], ['expired', 'Berakhir'], ['off', 'Nonaktif']], F.status)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="category">${opts([['', 'Semua kategori'], ...S.categories.map(c => [c.id, c.name])], F.category)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="type">${opts([['', 'Semua jenis'], ...Object.entries(DT)], F.type)}</select></div>
@@ -144,7 +144,7 @@ V.promo = id => {
     html: `<a href="#/promos" class="d-inline-flex gap-1 align-items-center mb-2 fw-bold">${ic('arrow-left')}Kembali</a>
     <div class="row g-3"><div class="col-lg-8">
       <div class="card overflow-hidden mb-3"><div class="promo-banner" style="--c:${h(c.color)};aspect-ratio:16/6">${p.banner_url ? `<img src="${h(p.banner_url)}" alt="Banner ${h(p.name)}">` : h(discount(p))}</div>
-        <div class="p-3 p-md-4"><div class="d-flex gap-3 align-items-center mb-3">${logo(p)}<div class="min0"><h1 class="h4 fw-bold m-0">${h(p.name)}</h1><div class="text-secondary">${h(p.merchant)} · ${h(c.name)}</div></div></div>
+        <div class="p-3 p-md-4"><div class="d-flex gap-3 align-items-center mb-3">${logo(p)}<div class="min0"><h1 class="h4 fw-bold m-0">${h(p.name)}</h1><div class="text-secondary">${h(place(p))} · ${h(c.name)}</div></div></div>
         <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">${pill(p)}<span class="h5 fw-bold m-0" style="color:var(--accent)">${h(discount(p))}</span></div>
         <div class="small text-secondary mb-3">${fmt(p.starts_at, false)} – ${fmt(p.ends_at)}${p.quota ? ` · Kuota ${p.quota_left}/${p.quota}` : ''}</div>
         <div class="cd-plain mb-3">${countdown(p, ['active', 'soon', 'upcoming'].includes(st))}</div>
@@ -249,7 +249,8 @@ function promoForm(p) {
   const file = (name, label, url) => `<div class="col-md-6"><label class="form-label" for="f_${name}">${label}</label><input class="form-control" id="f_${name}" type="file" name="${name}" accept="image/jpeg,image/png,image/webp,image/gif"><div class="invalid-feedback"></div><img data-preview="${name}" src="${h(url || '')}" alt="" class="mt-2 rounded ${url ? '' : 'd-none'}" style="max-height:80px;max-width:100%">${url ? `<div class="form-check"><input class="form-check-input" type="checkbox" name="remove_${name}" value="1" id="rm_${name}"><label class="form-check-label small" for="rm_${name}">Hapus gambar</label></div>` : ''}</div>`;
   openModal(`${modalHead(p ? 'Edit promo' : 'Tambah promo')}<form id="promoForm" class="d-flex flex-column min-vh-0 overflow-hidden" novalidate>
   <div class="modal-body"><div class="row g-3">${p ? `<input type="hidden" name="id" value="${p.id}">` : ''}
-    ${inp('name', 'Nama promo *', p?.name, 'required maxlength="160"')}${inp('merchant', 'Dibuat di sistem *', p?.merchant, 'required maxlength="120" list="sistemList" placeholder="Nama kasir, marketplace, dll."')}
+    ${inp('name', 'Nama promo *', p?.name, 'required maxlength="160"')}${inp('store', 'Nama toko *', p ? p.store : [...S.promos].sort((a, b) => b.id - a.id).find(x => x.store)?.store, 'required maxlength="120" list="tokoList" autocomplete="off"')}
+    <datalist id="tokoList">${[...new Set(S.promos.map(x => x.store).filter(Boolean))].map(m => `<option value="${h(m)}">`).join('')}</datalist>${inp('merchant', 'Dibuat di sistem *', p?.merchant, 'required maxlength="120" list="sistemList" placeholder="Nama kasir, marketplace, dll."')}
     <datalist id="sistemList">${[...new Set(S.promos.map(x => x.merchant))].map(m => `<option value="${h(m)}">`).join('')}</datalist>
     <div class="col-md-6"><label class="form-label" for="f_discount_type">Jenis diskon *</label><select class="form-select" id="f_discount_type" name="discount_type">${opts(Object.entries(DT), p?.discount_type || 'percent')}</select><div class="invalid-feedback"></div></div>
     <div class="col-md-6" id="valueBox">${inp('discount_value', 'Nilai cashback (% atau Rp)', p ? +p.discount_value : '', 'type="number" min="0" step="any"', 'w-100')}</div>

@@ -48,7 +48,7 @@ function fmt_local(string $utc, string $tz): string
 
 function reminder_message(array $r): array
 {
-    $n = $r['name']; $m = $r['merchant'];
+    $n = $r['name']; $m = ($r['store'] ?? '') !== '' ? "{$r['store']} ({$r['merchant']})" : $r['merchant'];
     $end = fmt_local($r['ends_at'], $r['timezone']);
     $code = $r['code'] ? " Kode: {$r['code']}." : '';
     return match ($r['type']) {
@@ -79,7 +79,7 @@ function deliver(int $userId, ?int $promoId, string $type, string $title, string
 /** Proses semua pengingat jatuh tempo. Dipakai cron (semua user) dan polling (satu user). */
 function process_due_reminders(?int $userId = null, int $limit = 500): int
 {
-    $sql = "SELECT r.id, r.promo_id, r.type, r.note, r.remind_at, p.user_id, p.name, p.merchant, p.code, p.ends_at, p.starts_at, p.quota, p.quota_left, p.status, p.used_at, u.timezone
+    $sql = "SELECT r.id, r.promo_id, r.type, r.note, r.remind_at, p.user_id, p.name, p.store, p.merchant, p.code, p.ends_at, p.starts_at, p.quota, p.quota_left, p.status, p.used_at, u.timezone
             FROM reminders r JOIN promos p ON p.id=r.promo_id JOIN users u ON u.id=p.user_id
             WHERE r.sent_at IS NULL AND r.remind_at <= ? AND u.is_active=1";
     $args = [now_utc()];

@@ -161,6 +161,12 @@ function validate_promo(array $in, array $user, bool $needItems = false): array
         if ($d[$k] === '') $e[$k] = "$label wajib diisi";
         elseif (mb_strlen($d[$k]) > $max) $e[$k] = "$label maksimal $max karakter";
     }
+    // Nama toko wajib saat diisi lewat form; data import/backup lama boleh kosong
+    if ($needItems || array_key_exists('store', $in)) {
+        $d['store'] = $s('store');
+        if ($needItems && $d['store'] === '') $e['store'] = 'Nama toko wajib diisi';
+        elseif (mb_strlen($d['store']) > 120) $e['store'] = 'Nama toko maksimal 120 karakter';
+    }
     if (mb_strlen($d['code']) > 80) $e['code'] = 'Kode maksimal 80 karakter';
     foreach (['description', 'terms', 'notes'] as $k) if (mb_strlen($d[$k]) > 5000) $e[$k] = 'Maksimal 5000 karakter';
     if (!isset(DISCOUNT_TYPES[$d['discount_type']])) $e['discount_type'] = 'Pilih jenis diskon';
