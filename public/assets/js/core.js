@@ -81,11 +81,12 @@ const pill = p => `<span class="pill st-${state(p)}">${ST[state(p)]}</span>`;
 const cat = id => S.categories.find(c => +c.id === +id) || { name: 'Tanpa kategori', color: '#6D4AFF', icon: 'tag' };
 const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
 function itemText(type, r) {
+  const bc = k => r[k] ? ` [${r[k]}]` : '';
   switch (type) {
-    case 'percent': return `${r.name}: diskon ${r.value}%`;
-    case 'amount': return `${r.name}: potongan ${rupiah(r.value)}`;
-    case 'bogo': return `Beli ${r.buy_qty} ${r.buy}, gratis ${r.free_qty} ${r.free}`;
-    default: return `Belanja ${rupiah(r.min)}, gratis ${r.free_qty} ${r.free}`;
+    case 'percent': return `${r.name}${bc('barcode')}: diskon ${r.value}%`;
+    case 'amount': return `${r.name}${bc('barcode')}: potongan ${rupiah(r.value)}`;
+    case 'bogo': return `Beli ${r.buy_qty} ${r.buy}${bc('buy_barcode')}, gratis ${r.free_qty} ${r.free}${bc('free_barcode')}`;
+    default: return `Belanja ${rupiah(r.min)}, gratis ${r.free_qty} ${r.free}${bc('free_barcode')}`;
   }
 }
 function discount(p) {

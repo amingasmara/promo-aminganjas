@@ -180,6 +180,12 @@ Object.assign(ACT, {
   'item-add': () => { if ($$('#itemRows [data-row]').length < 100) { addItem(); $('#itemRows [data-row]:last-child input').focus(); } },
   'item-del': el => { if ($$('#itemRows [data-row]').length > 1) el.closest('[data-row]').remove(); else el.closest('[data-row]').querySelectorAll('input').forEach(i => i.value = i.dataset.k.endsWith('_qty') ? 1 : ''); },
 });
+// Scanner barcode mengirim Enter: pindah ke isian berikutnya, jangan simpan form
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.dataset?.k?.endsWith('barcode')) return;
+  e.preventDefault();
+  const all = $$('#itemRows input'); (all[all.indexOf(e.target) + 1] || e.target).focus();
+});
 document.addEventListener('change', e => { if (e.target.id === 'f_discount_type') showItems(); });
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -218,7 +224,7 @@ const FORMS = {
     for (const k of ['logo', 'banner']) if (f.elements[k].files[0]?.size > 12 * 1048576) invalid(k, 'Maksimal 12 MB');
     if (f.end_date.value && f.end_date.value < f.start_date.value) invalid('end_date', 'Harus setelah tanggal mulai');
     const hasItems = !!ITEM_COLS[f.discount_type.value];
-    if (hasItems) $$('#itemRows [data-k]', f).forEach(i => { if (!i.checkValidity() || !i.value.trim()) i.classList.add('is-invalid'); });
+    if (hasItems) $$('#itemRows [data-k]', f).forEach(i => { if (!i.checkValidity() || (i.required && !i.value.trim())) i.classList.add('is-invalid'); });
     $('#itemErr').textContent = $('#itemRows .is-invalid') ? 'Lengkapi nama barang, jumlah, dan nilainya.' : '';
     if ($('.is-invalid', f)) { $('.is-invalid', f).focus(); return; }
     try { const data = await fd(f); data.set('items', JSON.stringify(hasItems ? readItems() : [])); if (f.discount_type.value !== 'cashback') data.set('discount_value', ''); await api('promo.save', data); closeModal(); await done('Promo disimpan'); }

@@ -275,10 +275,10 @@ function promoForm(p) {
 
 /* ---------- Baris barang pada form promo ---------- */
 const ITEM_COLS = {
-  percent: ['Barang yang didiskon', [['name', 'Nama barang', 'col-8'], ['value', 'Diskon %', 'col-4', 'min="0.01" max="100" step="any"']]],
-  amount: ['Barang yang didiskon', [['name', 'Nama barang', 'col-7'], ['value', 'Potongan Rp', 'col-5', 'min="1" step="any"']]],
-  bogo: ['Beli apa, gratis apa', [['buy', 'Beli barang', 'col-8'], ['buy_qty', 'Jumlah', 'col-4', 'min="1" step="1"'], ['free', 'Gratis barang', 'col-8'], ['free_qty', 'Jumlah', 'col-4', 'min="1" step="1"']]],
-  min_spend: ['Total belanja, gratis apa', [['min', 'Minimal total belanja (Rp)', 'col-12', 'min="1" step="any"'], ['free', 'Gratis barang', 'col-8'], ['free_qty', 'Jumlah', 'col-4', 'min="1" step="1"']]],
+  percent: ['Barang yang didiskon', [['name', 'Nama barang', 'col-12'], ['barcode', 'Barcode (opsional)', 'col-8'], ['value', 'Diskon %', 'col-4', 'min="0.01" max="100" step="any"']]],
+  amount: ['Barang yang didiskon', [['name', 'Nama barang', 'col-12'], ['barcode', 'Barcode (opsional)', 'col-7'], ['value', 'Potongan Rp', 'col-5', 'min="1" step="any"']]],
+  bogo: ['Beli apa, gratis apa', [['buy', 'Beli barang', 'col-12'], ['buy_barcode', 'Barcode barang dibeli (opsional)', 'col-8'], ['buy_qty', 'Jumlah', 'col-4', 'min="1" step="1"'], ['free', 'Gratis barang', 'col-12'], ['free_barcode', 'Barcode barang gratis (opsional)', 'col-8'], ['free_qty', 'Jumlah', 'col-4', 'min="1" step="1"']]],
+  min_spend: ['Total belanja, gratis apa', [['min', 'Minimal total belanja (Rp)', 'col-12', 'min="1" step="any"'], ['free', 'Gratis barang', 'col-12'], ['free_barcode', 'Barcode barang gratis (opsional)', 'col-8'], ['free_qty', 'Jumlah', 'col-4', 'min="1" step="1"']]],
 };
 const NUM_COLS = ['value', 'buy_qty', 'free_qty', 'min'];
 const readItems = () => $$('#itemRows [data-row]').map(row => Object.fromEntries($$('[data-k]', row).map(i => [i.dataset.k, i.value.trim()])));
@@ -296,7 +296,7 @@ function showItems() {
 function addItem(data = {}) {
   const cols = ITEM_COLS[S.itemType][1], row = document.createElement('div');
   row.className = 'border rounded-3 p-2'; row.dataset.row = '';
-  row.innerHTML = `<div class="row g-2">${cols.map(([k, label, col, attr = 'maxlength="120"']) => `<div class="${col}"><input class="form-control" data-k="${k}" type="${NUM_COLS.includes(k) ? 'number' : 'text'}" ${attr} required placeholder="${label}" aria-label="${label}" value="${h(data[k] ?? (k.endsWith('_qty') ? 1 : ''))}"></div>`).join('')}</div>
+  row.innerHTML = `<div class="row g-2">${cols.map(([k, label, col, custom]) => { const bar = k.endsWith('barcode'), attr = custom || (bar ? 'maxlength="64" autocomplete="off"' : 'maxlength="120"'); return `<div class="${col}"><input class="form-control" data-k="${k}" type="${NUM_COLS.includes(k) ? 'number' : 'text'}" ${attr} ${bar ? '' : 'required'} placeholder="${label}" aria-label="${label}" value="${h(data[k] ?? (k.endsWith('_qty') ? 1 : ''))}"></div>`; }).join('')}</div>
     <button type="button" class="btn btn-link btn-sm text-danger p-0 mt-1" data-act="item-del">Hapus baris</button>`;
   $('#itemRows').append(row);
 }

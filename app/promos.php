@@ -5,10 +5,10 @@ const DISCOUNT_TYPES = ['percent' => 'Persentase', 'amount' => 'Potongan harga',
 
 /* Rincian barang per jenis promo: [kolom => 'text' | 'qty' | 'money' | 'value'] */
 const ITEM_FIELDS = [
-    'percent' => ['name' => 'text', 'value' => 'value'],
-    'amount' => ['name' => 'text', 'value' => 'value'],
-    'bogo' => ['buy' => 'text', 'buy_qty' => 'qty', 'free' => 'text', 'free_qty' => 'qty'],
-    'min_spend' => ['min' => 'money', 'free' => 'text', 'free_qty' => 'qty'],
+    'percent' => ['name' => 'text', 'barcode' => 'code', 'value' => 'value'],
+    'amount' => ['name' => 'text', 'barcode' => 'code', 'value' => 'value'],
+    'bogo' => ['buy' => 'text', 'buy_barcode' => 'code', 'buy_qty' => 'qty', 'free' => 'text', 'free_barcode' => 'code', 'free_qty' => 'qty'],
+    'min_spend' => ['min' => 'money', 'free' => 'text', 'free_barcode' => 'code', 'free_qty' => 'qty'],
 ];
 
 /** Kembalikan daftar baris barang yang sudah dibersihkan, atau lempar pesan kesalahan. */
@@ -25,12 +25,13 @@ function parse_items(string $type, mixed $raw): array
             $v = is_scalar($row[$k] ?? null) ? trim((string)$row[$k]) : '';
             $ok = match ($kind) {
                 'text' => $v !== '' && mb_strlen($v) <= 120,
+                'code' => mb_strlen($v) <= 64, // barcode boleh kosong
                 'qty' => ctype_digit($v) && (int)$v >= 1 && (int)$v <= 100000,
                 'money' => is_numeric($v) && $v > 0 && $v <= 999999999999,
                 'value' => is_numeric($v) && $v > 0 && $v <= ($type === 'percent' ? 100 : 999999999999),
             };
             if (!$ok) throw new ApiError("Barang baris $n belum lengkap atau tidak valid", 422, ['items' => "Periksa baris $n"]);
-            $clean[$k] = $kind === 'text' ? $v : $v + 0;
+            $clean[$k] = $kind === 'text' || $kind === 'code' ? $v : $v + 0; // barcode tetap teks (angka 0 di depan)
         }
         $out[] = $clean;
     }
@@ -41,11 +42,12 @@ function parse_items(string $type, mixed $raw): array
 function items_text(string $type, ?string $json): string
 {
     $rp = fn($v) => 'Rp' . number_format((float)$v, 0, ',', '.');
+    $bc = fn(array $r, string $k) => ($r[$k] ?? '') !== '' ? " [{$r[$k]}]" : '';
     return implode('; ', array_map(fn($r) => match ($type) {
-        'percent' => "{$r['name']}: {$r['value']}%",
-        'amount' => "{$r['name']}: " . $rp($r['value']),
-        'bogo' => "Beli {$r['buy_qty']} {$r['buy']} gratis {$r['free_qty']} {$r['free']}",
-        'min_spend' => 'Belanja ' . $rp($r['min']) . " gratis {$r['free_qty']} {$r['free']}",
+        'percent' => $r['name'] . $bc($r, 'barcode') . ": {$r['value']}%",
+        'amount' => $r['name'] . $bc($r, 'barcode') . ': ' . $rp($r['value']),
+        'bogo' => "Beli {$r['buy_qty']} {$r['buy']}" . $bc($r, 'buy_barcode') . " gratis {$r['free_qty']} {$r['free']}" . $bc($r, 'free_barcode'),
+        'min_spend' => 'Belanja ' . $rp($r['min']) . " gratis {$r['free_qty']} {$r['free']}" . $bc($r, 'free_barcode'),
         default => '',
     }, json_decode((string)$json, true) ?: []));
 }
