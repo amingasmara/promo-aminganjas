@@ -1,6 +1,6 @@
 'use strict';
 const V = {};
-const F = { q: '', status: '', category: '', type: '', sort: 'end_asc' };
+const F = { q: '', status: '', category: '', type: '', store: '', sort: 'end_asc' };
 const CAL = { mode: 'month', cursor: null, selected: null, category: '' };
 
 const logo = p => p.logo_url ? `<img class="logo" src="${h(p.logo_url)}" alt="">` : `<span class="logo">${h((p.merchant || '?')[0].toUpperCase())}</span>`;
@@ -68,24 +68,36 @@ function filtered() {
     if (q && ![p.name, p.store, p.merchant, p.code, p.description, p.notes, ...(p.items || []).map(r => itemText(p.discount_type, r)), cat(p.category_id).name].join(' ').toLowerCase().includes(q)) return false;
     if (F.status === 'live' ? !isLive(p) : F.status === 'fav' ? !p.is_favorite : F.status && state(p) !== F.status) return false;
     if (F.category && +p.category_id !== +F.category) return false;
+    if (F.store && p.store !== F.store) return false;
     return !F.type || p.discount_type === F.type;
   });
   // Terdekat: yang belum berakhir dulu, lalu yang sudah lewat
   const past = p => Date.parse(p.ends_at) <= Date.now();
-  const sorters = { end_asc: (a, b) => past(a) - past(b) || byEnd(a, b), end_desc: (a, b) => byEnd(b, a), new: (a, b) => b.id - a.id, name: (a, b) => a.name.localeCompare(b.name, 'id') };
+  const sorters = { end_asc: (a, b) => past(a) - past(b) || byEnd(a, b), end_desc: (a, b) => byEnd(b, a), new: (a, b) => b.id - a.id, name: (a, b) => a.name.localeCompare(b.name, 'id'),
+    // Toko A–Z (tanpa nama toko paling bawah), lalu yang paling dekat berakhir
+    store: (a, b) => !a.store - !b.store || a.store.localeCompare(b.store, 'id') || past(a) - past(b) || byEnd(a, b) };
   return list.sort(sorters[F.sort]);
 }
 const opts = (arr, sel) => arr.map(([v, l]) => `<option value="${h(v)}" ${String(v) === String(sel) ? 'selected' : ''}>${h(l)}</option>`).join('');
-const resultHtml = () => grid(filtered(), empty('search-x', S.promos.length ? 'Tidak ada yang cocok' : 'Belum ada promo', S.promos.length ? 'Ubah kata kunci atau filter.' : 'Tambahkan promo pertamamu.', addBtn));
+const resultHtml = () => {
+  const list = filtered();
+  if (F.sort !== 'store' || !list.length) return grid(list, empty('search-x', S.promos.length ? 'Tidak ada yang cocok' : 'Belum ada promo', S.promos.length ? 'Ubah kata kunci atau filter.' : 'Tambahkan promo pertamamu.', addBtn));
+  return [...new Set(list.map(p => p.store))].map(store => {
+    const group = list.filter(p => p.store === store);
+    return `<h2 class="h6 fw-bold d-flex align-items-center gap-2 mt-3 mb-2 store-head">${ic('store')}${h(store || 'Tanpa nama toko')} <span class="text-secondary fw-normal">(${group.length})</span></h2>${grid(group, '')}`;
+  }).join('');
+};
 
 V.promos = () => ({
   html: `<div class="d-flex justify-content-between align-items-center mb-3 gap-2"><h1 class="h4 fw-bold m-0">Semua promo</h1>${addBtn}</div>
+  <button class="btn btn-soft mb-3" data-act="live-store">${ic('store')}Promo aktif per toko</button>
   <div class="row g-2 mb-3">
     <div class="col-12 col-lg-4"><input class="form-control" id="fq" type="search" placeholder="Cari nama, toko, barang, kode, catatan" value="${h(F.q)}" data-filter="q"></div>
+    <div class="col-6 col-lg-2"><select class="form-select" data-filter="store" aria-label="Toko">${opts([['', 'Semua toko'], ...[...new Set(S.promos.map(p => p.store).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')).map(x => [x, x])], F.store)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="status">${opts([['', 'Semua status'], ['live', 'Sedang berlaku'], ['soon', 'Segera berakhir'], ['upcoming', 'Akan datang'], ['expired', 'Berakhir'], ['off', 'Nonaktif']], F.status)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="category">${opts([['', 'Semua kategori'], ...S.categories.map(c => [c.id, c.name])], F.category)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="type">${opts([['', 'Semua jenis'], ...Object.entries(DT)], F.type)}</select></div>
-    <div class="col-6 col-lg-2"><select class="form-select" data-filter="sort">${opts([['end_asc', 'Berakhir terdekat'], ['end_desc', 'Berakhir terjauh'], ['new', 'Terbaru'], ['name', 'Nama A–Z']], F.sort)}</select></div>
+    <div class="col-6 col-lg-2"><select class="form-select" data-filter="sort">${opts([['end_asc', 'Berakhir terdekat'], ['end_desc', 'Berakhir terjauh'], ['new', 'Terbaru'], ['name', 'Nama A–Z'], ['store', 'Nama toko A–Z']], F.sort)}</select></div>
   </div><div id="results">${resultHtml()}</div>`
 });
 V.history = () => {

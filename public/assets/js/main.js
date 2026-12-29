@@ -51,7 +51,7 @@ function render(keepScroll = false) {
   if (!V[route]) route = 'dashboard';
   if (query) {
     const p = new URLSearchParams(query);
-    Object.assign(F, { q: '', status: '', category: '', type: '' });
+    Object.assign(F, { q: '', status: '', category: '', type: '', store: '' });
     for (const k of ['q', 'status', 'category']) if (p.has(k)) F[k] = p.get(k);
     history.replaceState(null, '', '#/' + path);
   }
@@ -190,6 +190,7 @@ document.addEventListener('keydown', e => {
 Object.assign(ACT, {
   'pend-row': () => { addPendingRow(); $('#pendRows > :last-child input').focus(); },
   async 'pend-del'(el) { if (!confirm('Hapus barang ini dari daftar?')) return; await api('pending.delete', { id: el.dataset.id }); await done('Barang dihapus'); },
+  'live-store': () => { Object.assign(F, { q: '', status: 'live', category: '', type: '', store: '', sort: 'store' }); render(true); },
   'pend-edit': el => pendingEdit(S.pending.find(x => x.id === +el.dataset.id)),
   'pend-promo': el => {
     const ids = el.dataset.id ? [+el.dataset.id] : $$('[data-pick]:checked').map(i => +i.value);
@@ -229,7 +230,7 @@ const FORMS = {
     try { await api(f.dataset.mode, { ...obj(f), timezone: deviceTz }); location.hash = '#/dashboard'; location.reload(); }
     catch (e) { const a = $('#authErr'); a.textContent = e.message; a.classList.remove('d-none'); }
   },
-  searchForm(f) { F.q = f.q.value; Object.assign(F, { status: '', category: '', type: '' }); if (location.hash === '#/promos') render(); else location.hash = '#/promos'; },
+  searchForm(f) { F.q = f.q.value; Object.assign(F, { status: '', category: '', type: '', store: '' }); if (location.hash === '#/promos') render(); else location.hash = '#/promos'; },
   async promoForm(f) {
     $$('.is-invalid', f).forEach(x => x.classList.remove('is-invalid'));
     const invalid = (name, msg) => { const i = f.elements[name]; if (!i) return; i.classList.add('is-invalid'); i.closest('.collapse')?.classList.add('show'); const fb = i.parentElement.querySelector('.invalid-feedback'); if (fb) fb.textContent = msg; };
