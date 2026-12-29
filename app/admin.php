@@ -41,10 +41,12 @@ function admin_route(string $r, array $in, array $me): array
             require_post($post);
             if ($id === (int)$me['id']) throw new ApiError('Tidak bisa menghapus akun sendiri');
             $imgs = rows('SELECT logo,banner FROM promos WHERE user_id=?', [$id]);
+            $photos = rows('SELECT photo FROM pending_items WHERE user_id=?', [$id]);
             $av = val('SELECT avatar FROM users WHERE id=?', [$id]);
             q('DELETE FROM users WHERE id=?', [$id]);
             foreach ($imgs as $p) { release_image($p['logo']); release_image($p['banner']); }
             release_image($av ?: null);
+            foreach ($photos as $x) release_image($x['photo']);
             log_activity((int)$me['id'], 'admin_user_delete', "#$id");
             return ['ok' => true];
         case 'admin.category.save':

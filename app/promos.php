@@ -38,24 +38,60 @@ function parse_items(string $type, mixed $raw): array
     return $out;
 }
 
-/** Catat barang yang belum dibuatkan promo; barang yang sudah ada di daftar dilewati. */
+/** Validasi satu barang "belum promo": [name, barcode, note, date_in, qty_left]. */
+function pending_fields(mixed $r, int $n): array
+{
+    $v = fn(string $k) => trim((string)(is_array($r) && is_scalar($r[$k] ?? null) ? $r[$k] : ''));
+    $fail = fn(string $msg) => throw new ApiError("Baris $n: $msg", 422, ['items' => "Baris $n: $msg"]);
+    if ($v('name') === '' || mb_strlen($v('name')) > 120) $fail('nama barang wajib diisi (maks. 120 karakter)');
+    if (mb_strlen($v('barcode')) > 64 || mb_strlen($v('note')) > 200) $fail('barcode atau catatan terlalu panjang');
+    $date = $v('date_in');
+    if ($date !== '') {
+        $d = DateTime::createFromFormat('!Y-m-d', $date);
+        if (!$d || $d->format('Y-m-d') !== $date) $fail('tanggal masuk tidak valid');
+    }
+    $qty = $v('qty_left');
+    if ($qty !== '' && (!ctype_digit($qty) || (int)$qty > 100000000)) $fail('sisa harus angka bulat');
+    return [$v('name'), $v('barcode'), $v('note'), $date === '' ? null : $date, $qty === '' ? null : (int)$qty];
+}
+function pending_out(array $x): array
+{
+    return ['id' => (int)$x['id'], 'name' => $x['name'], 'barcode' => $x['barcode'], 'note' => $x['note'], 'date_in' => $x['date_in'],
+        'qty_left' => $x['qty_left'] === null ? null : (int)$x['qty_left'], 'photo_url' => img_url($x['photo']), 'created_at' => iso($x['created_at'])];
+}
+/** Catat barang yang belum dibuatkan promo; barang yang sudah ada di daftar dilewati. Foto baris ke-i: photo_i. */
 function add_pending(int $uid, mixed $list): int
 {
+    if (is_string($list)) $list = json_decode($list, true);
     if (!is_array($list) || !$list || count($list) > 100) throw new ApiError('Isi 1 sampai 100 barang', 422, ['items' => 'Isi 1 sampai 100 barang']);
     $clean = [];
-    foreach (array_values($list) as $i => $r) {
-        $v = fn(string $k) => trim((string)(is_scalar($r[$k] ?? null) ? $r[$k] : ''));
-        if ($v('name') === '' || mb_strlen($v('name')) > 120 || mb_strlen($v('barcode')) > 64 || mb_strlen($v('note')) > 200)
-            throw new ApiError('Baris ' . ($i + 1) . ': nama barang wajib diisi (maks. 120 karakter)', 422, ['items' => 'Periksa baris ' . ($i + 1)]);
-        $clean[] = [$v('name'), $v('barcode'), $v('note')];
-    }
-    $n = 0;
-    foreach ($clean as [$name, $barcode, $note]) {
-        if (val('SELECT 1 FROM pending_items WHERE user_id=? AND lower(name)=lower(?) AND barcode=?', [$uid, $name, $barcode])) continue;
-        q('INSERT INTO pending_items (user_id,name,barcode,note) VALUES (?,?,?,?)', [$uid, $name, $barcode, $note]);
-        $n++;
-    }
+    foreach (array_values($list) as $i => $r) $clean[] = pending_fields($r, $i + 1);
+    $n = 0; $saved = [];
+    try {
+        foreach ($clean as $i => [$name, $barcode, $note, $date, $qty]) {
+            if (val('SELECT 1 FROM pending_items WHERE user_id=? AND lower(name)=lower(?) AND barcode=?', [$uid, $name, $barcode])) continue;
+            $photo = handle_upload("photo_$i");
+            if ($photo) $saved[] = $photo;
+            q('INSERT INTO pending_items (user_id,name,barcode,note,date_in,qty_left,photo) VALUES (?,?,?,?,?,?,?)', [$uid, $name, $barcode, $note, $date, $qty, $photo]);
+            $n++;
+        }
+    } catch (ApiError $e) { foreach ($saved as $f) release_image($f); throw $e; }
     return $n;
+}
+function update_pending(int $uid, array $in): void
+{
+    $old = row('SELECT * FROM pending_items WHERE id=? AND user_id=?', [(int)($in['id'] ?? 0), $uid]);
+    if (!$old) throw new ApiError('Barang tidak ditemukan', 404);
+    $f = pending_fields($in, 1);
+    $photo = handle_upload('photo') ?? (($in['remove_photo'] ?? '') === '1' ? null : $old['photo']);
+    q('UPDATE pending_items SET name=?, barcode=?, note=?, date_in=?, qty_left=?, photo=? WHERE id=?', [...$f, $photo, $old['id']]);
+    if ($photo !== $old['photo']) release_image($old['photo']);
+}
+function delete_pending(int $uid, int $id): void
+{
+    $old = row('SELECT photo FROM pending_items WHERE id=? AND user_id=?', [$id, $uid]);
+    q('DELETE FROM pending_items WHERE id=? AND user_id=?', [$id, $uid]);
+    if ($old) release_image($old['photo']);
 }
 /** Hapus dari daftar "belum promo" barang yang benar-benar masuk ke promo yang baru disimpan. */
 function clear_pending(int $uid, string $ids, string $itemsJson): void
@@ -66,7 +102,7 @@ function clear_pending(int $uid, string $ids, string $itemsJson): void
         if (isset($r[$n])) $used[] = mb_strtolower($r[$n]) . "\0" . ($r[$b] ?? '');
     foreach (array_slice(array_filter(array_map('intval', explode(',', $ids))), 0, 100) as $id) {
         $p = row('SELECT name,barcode FROM pending_items WHERE id=? AND user_id=?', [$id, $uid]);
-        if ($p && in_array(mb_strtolower($p['name']) . "\0" . $p['barcode'], $used, true)) q('DELETE FROM pending_items WHERE id=?', [$id]);
+        if ($p && in_array(mb_strtolower($p['name']) . "\0" . $p['barcode'], $used, true)) delete_pending($uid, $id);
     }
 }
 

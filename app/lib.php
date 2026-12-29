@@ -141,7 +141,7 @@ function handle_upload(string $field): ?string
 function release_image(?string $name): void
 {
     if (!$name) return;
-    $used = (int)val('SELECT (SELECT COUNT(*) FROM promos WHERE logo=? OR banner=?) + (SELECT COUNT(*) FROM users WHERE avatar=?) + (SELECT COUNT(*) FROM banners WHERE image=?)', [$name, $name, $name, $name]);
+    $used = (int)val('SELECT (SELECT COUNT(*) FROM promos WHERE logo=? OR banner=?) + (SELECT COUNT(*) FROM users WHERE avatar=?) + (SELECT COUNT(*) FROM banners WHERE image=?) + (SELECT COUNT(*) FROM pending_items WHERE photo=?)', [$name, $name, $name, $name, $name]);
     if (!$used) q('DELETE FROM files WHERE name=?', [$name]);
 }
 function img_url(?string $n): ?string { return $n ? 'uploads/' . $n : null; }

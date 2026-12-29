@@ -190,6 +190,7 @@ document.addEventListener('keydown', e => {
 Object.assign(ACT, {
   'pend-row': () => { addPendingRow(); $('#pendRows > :last-child input').focus(); },
   async 'pend-del'(el) { if (!confirm('Hapus barang ini dari daftar?')) return; await api('pending.delete', { id: el.dataset.id }); await done('Barang dihapus'); },
+  'pend-edit': el => pendingEdit(S.pending.find(x => x.id === +el.dataset.id)),
   'pend-promo': el => {
     const ids = el.dataset.id ? [+el.dataset.id] : $$('[data-pick]:checked').map(i => +i.value);
     if (!ids.length) return toast('Centang barang yang mau dipromokan', 'danger');
@@ -219,7 +220,7 @@ async function shrink(file) {
 }
 async function fd(f) {
   const data = new FormData(f);
-  for (const [k, v] of [...data]) if (v instanceof File && v.size && ['logo', 'banner', 'avatar', 'image'].includes(k)) data.set(k, await shrink(v));
+  for (const [k, v] of [...data]) if (v instanceof File && v.size && (['logo', 'banner', 'avatar', 'image'].includes(k) || k.startsWith('photo'))) data.set(k, await shrink(v));
   return data;
 }
 const obj = f => Object.fromEntries(new FormData(f));
@@ -243,11 +244,21 @@ const FORMS = {
     catch (e) { Object.entries(e.fields || {}).forEach(([k, m]) => k === 'items' ? $('#itemErr').textContent = m : invalid(k, m)); throw e; }
   },
   async pendingForm(f) {
-    const items = $$('#pendRows > div', f).map(row => Object.fromEntries($$('[data-p]', row).map(i => [i.dataset.p, i.value.trim()]))).filter(r => r.name || r.barcode || r.note);
-    if (!items.length || items.some(r => !r.name)) return toast('Nama barang wajib diisi', 'danger');
-    const r = await api('pending.add', { items });
+    const data = new FormData(), items = [];
+    for (const row of $$('#pendRows > div', f)) {
+      const item = Object.fromEntries($$('[data-p]', row).map(i => [i.dataset.p, i.value.trim()])), photo = $('[type=file]', row).files[0];
+      if (!item.name && !item.barcode && !item.note && !item.qty_left && !photo) continue;
+      if (!item.name) return toast('Nama barang wajib diisi', 'danger');
+      if (photo) data.set('photo_' + items.length, await shrink(photo));
+      items.push(item);
+    }
+    if (!items.length) return toast('Nama barang wajib diisi', 'danger');
+    if ([...data.values()].reduce((n, x) => n + x.size, 0) > 4 * 1048576) return toast('Total foto terlalu besar. Catat sebagian dulu.', 'danger');
+    data.set('items', JSON.stringify(items));
+    const r = await api('pending.add', data);
     document.activeElement.blur(); await done(r.added ? `${r.added} barang dicatat` : 'Barang sudah ada di daftar');
   },
+  async pendEditForm(f) { await api('pending.update', await fd(f)); closeModal(); await done('Barang disimpan'); },
   async catForm(f) { await api(f.dataset.admin ? 'admin.category.save' : 'category.save', obj(f)); closeModal(); await done('Kategori disimpan'); },
   async reminderForm(f) { await api('reminder.add', { ...obj(f), id: f.dataset.id }); await done('Pengingat ditambahkan'); },
   async noteForm(f) { await api('promo.notes', { ...obj(f), id: f.dataset.id }); document.activeElement.blur(); await done('Catatan disimpan'); },

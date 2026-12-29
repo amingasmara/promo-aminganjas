@@ -163,7 +163,7 @@ function make_backup(array $user): array
 {
     $out = ['app' => 'promo-reminder', 'version' => 1, 'exported_at' => gmdate('c'), 'prefs' => prefs($user),
         'categories' => rows('SELECT name,color,icon FROM categories WHERE user_id=?', [$user['id']]),
-        'pending' => rows('SELECT name,barcode,note FROM pending_items WHERE user_id=?', [$user['id']]), 'promos' => []];
+        'pending' => [], 'promos' => []];
     $bytes = 0;
     foreach (rows('SELECT p.*, c.name category FROM promos p LEFT JOIN categories c ON c.id=p.category_id WHERE p.user_id=?', [$user['id']]) as $p) {
         $item = array_intersect_key($p, array_flip(BACKUP_FIELDS));
@@ -177,6 +177,15 @@ function make_backup(array $user): array
         }
         $item['reminders'] = rows("SELECT remind_at,note FROM reminders WHERE promo_id=? AND type='custom'", [$p['id']]);
         $out['promos'][] = $item;
+    }
+    foreach (rows('SELECT name,barcode,note,date_in,qty_left,photo FROM pending_items WHERE user_id=?', [$user['id']]) as $x) {
+        if ($x['photo']) {
+            $data = (string)val('SELECT data FROM files WHERE name=?', [$x['photo']]);
+            if ($data !== '' && $bytes + strlen($data) < 3_500_000) { $x['photo_data'] = $data; $bytes += strlen($data); }
+            elseif ($data !== '') $out['images_skipped'] = ($out['images_skipped'] ?? 0) + 1;
+        }
+        unset($x['photo']);
+        $out['pending'][] = $x;
     }
     return $out;
 }
@@ -201,7 +210,12 @@ function restore_backup(array $data, array $user, bool $replace): array
             if ($id && preg_match('/^#[0-9a-fA-F]{6}$/', (string)($c['color'] ?? '')))
                 q('UPDATE categories SET color=?, icon=? WHERE id=? AND user_id=?', [$c['color'], preg_replace('/[^a-z0-9-]/', '', (string)($c['icon'] ?? 'tag')), $id, $uid]);
         }
-        foreach (array_chunk(array_slice((array)($data['pending'] ?? []), 0, 3000), 100) as $chunk) add_pending($uid, $chunk);
+        foreach (array_slice((array)($data['pending'] ?? []), 0, 3000) as $x) {
+            [$name, $barcode, $note, $date, $qty] = pending_fields($x, 1);
+            if (val('SELECT 1 FROM pending_items WHERE user_id=? AND lower(name)=lower(?) AND barcode=?', [$uid, $name, $barcode])) continue;
+            $photo = !empty($x['photo_data']) && is_string($x['photo_data']) ? store_image_bytes((string)base64_decode($x['photo_data'])) : null;
+            q('INSERT INTO pending_items (user_id,name,barcode,note,date_in,qty_left,photo) VALUES (?,?,?,?,?,?,?)', [$uid, $name, $barcode, $note, $date, $qty, $photo]);
+        }
         foreach ($data['promos'] as $p) {
             $start = valid_utc($p['starts_at'] ?? null); $end = valid_utc($p['ends_at'] ?? null);
             if (!$start || !$end || empty($p['name']) || empty($p['merchant']) || !isset(DISCOUNT_TYPES[$p['discount_type'] ?? ''])) { $skipped++; continue; }

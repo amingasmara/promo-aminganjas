@@ -308,12 +308,23 @@ V.pending = () => ({
   <form id="pendingForm" class="card p-3 mb-3" novalidate><div id="pendRows" class="d-grid gap-2">${pendingRow()}</div>
     <div class="d-flex gap-2 mt-2 flex-wrap"><button type="button" class="btn btn-soft" data-act="pend-row">${ic('plus')}Tambah produk</button><button class="btn btn-primary ms-auto">${ic('save')}Catat</button></div></form>
   ${S.pending.length ? `<div class="d-flex justify-content-between align-items-center gap-2 mb-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="pendAll"><label class="form-check-label" for="pendAll">Pilih semua (${S.pending.length})</label></div><button class="btn btn-accent" data-act="pend-promo">${ic('ticket-percent')}Buat promo</button></div>
-  <div class="card px-3">${S.pending.map(x => `<div class="row-item"><input class="form-check-input flex-shrink-0" type="checkbox" data-pick value="${x.id}" aria-label="Pilih ${h(x.name)}"><div class="min0 flex-grow-1"><div class="fw-bold text-break">${h(x.name)}</div><div class="small text-secondary text-break">${[x.barcode, x.note, 'dicatat ' + fmt(x.created_at, false)].filter(Boolean).map(h).join(' · ')}</div></div><button class="btn btn-soft btn-sm" data-act="pend-promo" data-id="${x.id}">Promo</button><button class="btn btn-soft btn-sm" data-act="pend-del" data-id="${x.id}" aria-label="Hapus">${ic('trash-2')}</button></div>`).join('')}</div>`
+  <div class="card px-3">${S.pending.map(x => `<div class="row-item"><input class="form-check-input flex-shrink-0" type="checkbox" data-pick value="${x.id}" aria-label="Pilih ${h(x.name)}">${x.photo_url ? `<a href="${h(x.photo_url)}" target="_blank" rel="noopener"><img class="logo" src="${h(x.photo_url)}" alt="Foto ${h(x.name)}" loading="lazy" style="object-fit:cover"></a>` : `<span class="logo">${ic('package')}</span>`}<div class="min0 flex-grow-1"><div class="fw-bold text-break">${h(x.name)}</div><div class="small">${[x.date_in && 'Masuk ' + keyLabel(x.date_in, { day: 'numeric', month: 'short', year: 'numeric' }), x.qty_left !== null && 'Sisa ' + x.qty_left].filter(Boolean).map(h).join(' · ')}</div><div class="small text-secondary text-break">${[x.barcode, x.note].filter(Boolean).map(h).join(' · ')}</div></div><div class="d-flex flex-column flex-sm-row gap-1"><button class="btn btn-soft btn-sm" data-act="pend-promo" data-id="${x.id}">Promo</button><button class="btn btn-soft btn-sm" data-act="pend-edit" data-id="${x.id}" aria-label="Edit">${ic('pencil')}</button><button class="btn btn-soft btn-sm" data-act="pend-del" data-id="${x.id}" aria-label="Hapus">${ic('trash-2')}</button></div></div>`).join('')}</div>`
       : `<div class="card">${empty('package', 'Belum ada barang', 'Catat barang yang belum dibuatkan promo di form atas.')}</div>`}`
 });
+function pendingFields(x, attr) {
+  const f = (k, label, col, more, val) => `<div class="${col}"><label class="form-label small mb-1 w-100">${label}<input class="form-control mt-1" ${attr(k)} value="${h(val ?? '')}" autocomplete="off" ${more}></label></div>`;
+  return f('name', 'Nama barang *', 'col-12 col-md-5', 'maxlength="120"', x.name) + f('barcode', 'Barcode', 'col-12 col-md-3', 'maxlength="64"', x.barcode) + f('note', 'Catatan', 'col-12 col-md-4', 'maxlength="200"', x.note)
+    + f('date_in', 'Tanggal masuk', 'col-7 col-md-4', 'type="date"', x.date_in) + f('qty_left', 'Sisa', 'col-5 col-md-3', 'type="number" min="0" step="1" inputmode="numeric"', x.qty_left);
+}
+const photoInput = attr => `<div class="col-12 col-md-5"><label class="form-label small mb-1 w-100">Foto barang<input class="form-control mt-1" type="file" accept="image/jpeg,image/png,image/webp,image/gif" ${attr}></label></div>`;
 function pendingRow() {
-  const f = (k, label, max, col) => `<div class="${col}"><input class="form-control" data-p="${k}" maxlength="${max}" placeholder="${label}" aria-label="${label}" autocomplete="off"></div>`;
-  return `<div class="row g-2">${f('name', 'Nama barang *', 120, 'col-12 col-md-5')}${f('barcode', 'Barcode (opsional)', 64, 'col-12 col-md-3')}${f('note', 'Catatan (opsional)', 200, 'col-12 col-md-4')}</div>`;
+  return `<div class="row g-2 border-bottom pb-2">${pendingFields({ date_in: today() }, k => `data-p="${k}"`)}${photoInput('')}</div>`;
+}
+function pendingEdit(x) {
+  openModal(`${modalHead('Edit barang')}<form id="pendEditForm" class="d-flex flex-column min-vh-0 overflow-hidden"><div class="modal-body"><div class="row g-2"><input type="hidden" name="id" value="${x.id}">
+    ${pendingFields(x, k => `name="${k}"${k === 'name' ? ' required' : ''}`)}${photoInput('name="photo"')}
+    ${x.photo_url ? `<div class="col-12"><img src="${h(x.photo_url)}" alt="" class="rounded" style="max-height:120px;max-width:100%"><div class="form-check"><input class="form-check-input" type="checkbox" name="remove_photo" value="1" id="rmPhoto"><label class="form-check-label small" for="rmPhoto">Hapus foto</label></div></div>` : ''}
+  </div></div><div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">${ic('save')}Simpan</button></div></form>`);
 }
 const addPendingRow = () => { if ($$('#pendRows > div').length < 100) $('#pendRows').insertAdjacentHTML('beforeend', pendingRow()); };
 function promoFromPending(list) {
