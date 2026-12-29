@@ -190,6 +190,13 @@ document.addEventListener('keydown', e => {
 Object.assign(ACT, {
   'pend-row': () => { addPendingRow(); $('#pendRows > :last-child input').focus(); },
   async 'pend-del'(el) { if (!confirm('Hapus barang ini dari daftar?')) return; await api('pending.delete', { id: el.dataset.id }); await done('Barang dihapus'); },
+  end: el => {
+    const p = S.promos.find(x => x.id === +el.dataset.id);
+    const btn = (reason, icon, label) => `<button class="btn btn-soft btn-lg text-start" data-act="end-do" data-id="${p.id}" data-reason="${reason}">${ic(icon)}${label}</button>`;
+    openModal(`${modalHead('Akhiri promo')}<div class="modal-body"><p class="fw-bold mb-3">${h(p.name)}${p.store ? ` <span class="text-secondary fw-normal">· ${h(p.store)}</span>` : ''}</p><div class="d-grid gap-2">${btn('stock', 'package-x', 'Barang promo habis')}${btn('bonus', 'gift', 'Bonus habis')}${btn('manual', 'circle-stop', 'Akhiri saja')}</div></div>`);
+  },
+  async 'end-do'(el) { await api('promo.end', { id: el.dataset.id, reason: el.dataset.reason }); closeModal(); await done('Promo diakhiri'); },
+  async reopen(el) { await api('promo.end', { id: el.dataset.id, reason: '' }); await done('Promo diaktifkan lagi'); },
   'live-store': () => { Object.assign(F, { q: '', status: 'live', category: '', type: '', store: '', sort: 'store' }); render(true); },
   'pend-edit': el => pendingEdit(S.pending.find(x => x.id === +el.dataset.id)),
   'pend-promo': el => {

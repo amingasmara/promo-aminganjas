@@ -77,7 +77,9 @@ function state(p) {
   return Date.parse(p.ends_at) - now <= 3 * 864e5 ? 'soon' : 'active';
 }
 const isLive = p => ['active', 'soon'].includes(state(p));
-const pill = p => `<span class="pill st-${state(p)}">${ST[state(p)]}</span>`;
+const stLabel = p => state(p) === 'off' && p.end_reason ? p.end_reason : ST[state(p)];
+const pill = p => `<span class="pill st-${state(p)}">${h(stLabel(p))}</span>`;
+const canEnd = p => ['active', 'soon', 'upcoming'].includes(state(p));
 const place = p => [p.store, p.merchant].filter(Boolean).join(' · ');
 const cat = id => S.categories.find(c => +c.id === +id) || { name: 'Tanpa kategori', color: '#6D4AFF', icon: 'tag' };
 const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
@@ -105,7 +107,7 @@ function cdParts(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return [Mat
 function cdText(ms) { const [d, hh, m, s] = cdParts(ms).map((v, i) => i ? String(v).padStart(2, '0') : v); return (d ? d + 'h ' : '') + `${hh}:${m}:${s}`; }
 function countdown(p, boxes = false) {
   const st = state(p);
-  if (['expired', 'used', 'off'].includes(st)) return `<span class="text-secondary">${st === 'expired' ? 'Berakhir ' + fmt(p.ends_at, false) : ST[st]}</span>`;
+  if (['expired', 'used', 'off'].includes(st)) return `<span class="text-secondary">${st === 'expired' ? 'Berakhir ' + fmt(p.ends_at, false) : h(stLabel(p))}</span>`;
   const target = st === 'upcoming' ? p.starts_at : p.ends_at;
   if (boxes) return `<div class="cd-boxes" data-cd="${h(target)}">${['Hari', 'Jam', 'Menit', 'Detik'].map(l => `<div><b>--</b><small>${l}</small></div>`).join('')}</div>`;
   return `<span class="countdown" data-cd="${h(target)}" data-prefix="${st === 'upcoming' ? 'Mulai ' : ''}">--</span>`;

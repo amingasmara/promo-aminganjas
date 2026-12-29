@@ -14,6 +14,7 @@ function export_rows(array $user): array
         $p['start_date'] = $loc($p['starts_at'])->format('Y-m-d');
         $p['end_date'] = $loc($p['ends_at'])->format('Y-m-d');
         $p['end_time'] = $loc($p['ends_at'])->format('H:i');
+        if ($p['end_reason']) $p['status'] = $p['end_reason'];
         $p['detail'] = items_text($p['discount_type'], $p['items']);
         $p['discount_type'] = DISCOUNT_TYPES[$p['discount_type']];
         $p['discount_value'] = (float)$p['discount_value'];
@@ -157,7 +158,7 @@ function import_table(array $table, array $user): array
     return ['imported' => $ok, 'skipped' => $skipped, 'errors' => array_slice($errors, 0, 20)];
 }
 
-const BACKUP_FIELDS = ['name', 'store', 'merchant', 'code', 'description', 'discount_type', 'discount_value', 'starts_at', 'ends_at', 'terms', 'url', 'status', 'quota', 'quota_left', 'is_favorite', 'used_at', 'notes', 'items'];
+const BACKUP_FIELDS = ['name', 'store', 'merchant', 'code', 'description', 'discount_type', 'discount_value', 'starts_at', 'ends_at', 'terms', 'url', 'status', 'quota', 'quota_left', 'is_favorite', 'used_at', 'notes', 'items', 'end_reason'];
 
 function make_backup(array $user): array
 {
@@ -226,6 +227,7 @@ function restore_backup(array $data, array $user, bool $replace): array
             $d['used_at'] = valid_utc($d['used_at']);
             $d['url'] = clean_url((string)$d['url']) ?: null;
             $d['status'] = $d['status'] === 'nonaktif' ? 'nonaktif' : 'aktif';
+            $d['end_reason'] = $d['status'] === 'nonaktif' && in_array($d['end_reason'], END_REASONS, true) ? $d['end_reason'] : null;
             $d['is_favorite'] = $d['is_favorite'] ? 1 : 0;
             $d['discount_value'] = (float)$d['discount_value'];
             $d['store'] = mb_substr((string)$d['store'], 0, 120);

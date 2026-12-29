@@ -141,6 +141,7 @@ try {
                 $old = !empty($in['id']) ? own_promo($uid, $in['id']) : null;
                 if ($old && !array_key_exists('notes', $in)) $in['notes'] = $old['notes'];
                 $d = validate_promo($in, $me, true);
+                if (($d['status'] ?? '') === 'aktif') $d['end_reason'] = null;
                 $new = [];
                 try {
                     foreach (['logo', 'banner'] as $k) {
@@ -178,10 +179,26 @@ try {
                 log_activity($uid, 'promo_delete', $p['name']);
                 $out = ['ok' => true]; break;
 
+            case 'promo.end':
+                require_post($post);
+                $p = own_promo($uid, $in['id'] ?? 0);
+                $key = $s('reason');
+                if ($key === '') { // aktifkan lagi
+                    q("UPDATE promos SET status='aktif', end_reason=NULL WHERE id=?", [$p['id']]);
+                    schedule_reminders((int)$p['id']);
+                    log_activity($uid, 'promo_reopen', $p['name']);
+                } else {
+                    $reason = END_REASONS[$key] ?? throw new ApiError('Alasan tidak dikenal');
+                    q("UPDATE promos SET status='nonaktif', end_reason=? WHERE id=?", [$reason, $p['id']]);
+                    log_activity($uid, 'promo_end', $p['name'] . ' - ' . $reason);
+                }
+                $out = ['ok' => true]; break;
+
             case 'promo.duplicate':
                 require_post($post);
                 $p = own_promo($uid, $in['id'] ?? 0);
                 unset($p['id'], $p['created_at'], $p['updated_at'], $p['share_token'], $p['user_id']);
+                if ($p['end_reason'] !== null) { $p['status'] = 'aktif'; $p['end_reason'] = null; } // salinan promo yang diakhiri aktif lagi
                 $p['name'] = mb_substr($p['name'], 0, 150) . ' (salinan)'; $p['used_at'] = null; $p['is_favorite'] = 0;
                 $id = insert_promo($uid, $p);
                 schedule_reminders($id);

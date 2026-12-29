@@ -17,7 +17,8 @@ function card(p) {
       <div class="d-flex gap-2 align-items-center">${logo(p)}<div class="min0"><a href="#/promo/${p.id}" class="fw-bold d-block text-truncate text-body">${h(p.name)}</a><div class="text-secondary small text-truncate">${h(place(p))} · ${h(c.name)}</div></div></div>
       <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">${pill(p)}<span class="fw-bold" style="color:var(--accent)">${h(discount(p))}</span></div>
       <div class="small d-flex align-items-center gap-1">${ic('clock')}${countdown(p)}</div>
-      <div class="d-flex gap-1 mt-auto pt-1">
+      ${canEnd(p) ? `<button class="btn btn-accent btn-sm mt-auto" data-act="end" data-id="${p.id}">${ic('circle-stop')}Akhiri promo</button>` : p.end_reason ? `<button class="btn btn-soft btn-sm mt-auto" data-act="reopen" data-id="${p.id}">${ic('rotate-ccw')}Aktifkan lagi</button>` : ''}
+      <div class="d-flex gap-1${canEnd(p) || p.end_reason ? '' : ' mt-auto'} pt-1">
         <button class="btn btn-soft btn-sm flex-grow-1" data-act="edit" data-id="${p.id}">${ic('pencil')}Edit</button>
         <button class="btn btn-soft btn-sm" data-act="dup" data-id="${p.id}" title="Duplikasi">${ic('copy')}</button>
         <button class="btn btn-soft btn-sm" data-act="del" data-id="${p.id}" title="Hapus">${ic('trash-2')}</button>
@@ -166,6 +167,7 @@ V.promo = id => {
         <h2 class="h6 fw-bold mt-3">Syarat dan ketentuan</h2><p style="white-space:pre-line" class="text-secondary">${h(p.terms || 'Tidak ada catatan syarat.')}</p>
         <div class="d-flex flex-wrap gap-2">
           ${p.url ? `<a class="btn btn-accent" href="${h(p.url)}" target="_blank" rel="noopener noreferrer">${ic('external-link')}Buka promo</a>` : ''}
+          ${canEnd(p) ? `<button class="btn btn-accent" data-act="end" data-id="${p.id}">${ic('circle-stop')}Akhiri promo</button>` : p.end_reason ? `<button class="btn btn-soft" data-act="reopen" data-id="${p.id}">${ic('rotate-ccw')}Aktifkan lagi</button>` : ''}
           <button class="btn btn-soft" data-act="edit" data-id="${p.id}">${ic('pencil')}Edit</button>
           <button class="btn btn-soft" data-act="dup" data-id="${p.id}">${ic('copy')}Duplikasi</button>
           <button class="btn btn-outline-danger" data-act="del" data-id="${p.id}">${ic('trash-2')}Hapus</button>

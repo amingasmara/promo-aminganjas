@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 const DISCOUNT_TYPES = ['percent' => 'Persentase', 'amount' => 'Potongan harga', 'cashback' => 'Cashback', 'free_shipping' => 'Gratis ongkir', 'bogo' => 'Beli barang gratis barang', 'min_spend' => 'Total belanja gratis barang'];
 
+const END_REASONS = ['stock' => 'Barang habis', 'bonus' => 'Bonus habis', 'manual' => 'Diakhiri'];
+
 /* Rincian barang per jenis promo: [kolom => 'text' | 'qty' | 'money' | 'value'] */
 const ITEM_FIELDS = [
     'percent' => ['name' => 'text', 'barcode' => 'code', 'value' => 'value'],
