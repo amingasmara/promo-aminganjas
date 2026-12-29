@@ -139,7 +139,7 @@ try {
                 require_post($post);
                 $old = !empty($in['id']) ? own_promo($uid, $in['id']) : null;
                 if ($old && !array_key_exists('notes', $in)) $in['notes'] = $old['notes'];
-                $d = validate_promo($in, $me);
+                $d = validate_promo($in, $me, true);
                 $new = [];
                 try {
                     foreach (['logo', 'banner'] as $k) {

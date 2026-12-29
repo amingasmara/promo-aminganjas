@@ -8,7 +8,7 @@ const ic = n => `<i data-lucide="${h(n)}"></i>`;
 const icons = () => lucide.createIcons();
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
 
-const DT = { percent: 'Persentase', amount: 'Potongan harga', cashback: 'Cashback', free_shipping: 'Gratis ongkir', bogo: 'Beli 1 gratis 1' };
+const DT = { percent: 'Persentase', amount: 'Potongan harga', cashback: 'Cashback', free_shipping: 'Gratis ongkir', bogo: 'Beli barang gratis barang', min_spend: 'Total belanja gratis barang' };
 const ST = { active: 'Aktif', soon: 'Segera berakhir', expired: 'Berakhir', upcoming: 'Akan datang', used: 'Sudah digunakan', off: 'Nonaktif' };
 
 async function api(route, body, query = '') {
@@ -80,14 +80,23 @@ const isLive = p => ['active', 'soon'].includes(state(p));
 const pill = p => `<span class="pill st-${state(p)}">${ST[state(p)]}</span>`;
 const cat = id => S.categories.find(c => +c.id === +id) || { name: 'Tanpa kategori', color: '#6D4AFF', icon: 'tag' };
 const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
+function itemText(type, r) {
+  switch (type) {
+    case 'percent': return `${r.name}: diskon ${r.value}%`;
+    case 'amount': return `${r.name}: potongan ${rupiah(r.value)}`;
+    case 'bogo': return `Beli ${r.buy_qty} ${r.buy}, gratis ${r.free_qty} ${r.free}`;
+    default: return `Belanja ${rupiah(r.min)}, gratis ${r.free_qty} ${r.free}`;
+  }
+}
 function discount(p) {
-  const v = +p.discount_value;
+  const v = +p.discount_value, list = p.items || [], upTo = new Set(list.map(r => r.value)).size > 1 ? 'hingga ' : '';
   switch (p.discount_type) {
-    case 'percent': return `Diskon ${v}%`;
-    case 'amount': return `Potongan ${rupiah(v)}`;
+    case 'percent': return `Diskon ${upTo}${v}%`;
+    case 'amount': return `Potongan ${upTo}${rupiah(v)}`;
     case 'cashback': return `Cashback ${v <= 100 ? v + '%' : rupiah(v)}`;
     case 'free_shipping': return 'Gratis ongkir';
-    default: return 'Beli 1 gratis 1';
+    case 'min_spend': return `Belanja ${list.length > 1 ? 'mulai ' : ''}${rupiah(v)} gratis barang`;
+    default: return list.length === 1 ? `Beli ${list[0].buy_qty} gratis ${list[0].free_qty}` : list.length ? `Beli gratis (${list.length} produk)` : 'Beli 1 gratis 1';
   }
 }
 function cdParts(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]; }

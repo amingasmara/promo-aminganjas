@@ -64,7 +64,7 @@ V.dashboard = () => {
 function filtered() {
   const q = F.q.trim().toLowerCase();
   const list = S.promos.filter(p => {
-    if (q && ![p.name, p.merchant, p.code, p.description, p.notes, cat(p.category_id).name].join(' ').toLowerCase().includes(q)) return false;
+    if (q && ![p.name, p.merchant, p.code, p.description, p.notes, ...(p.items || []).map(r => itemText(p.discount_type, r)), cat(p.category_id).name].join(' ').toLowerCase().includes(q)) return false;
     if (F.status === 'live' ? !isLive(p) : F.status === 'fav' ? !p.is_favorite : F.status && state(p) !== F.status) return false;
     if (F.category && +p.category_id !== +F.category) return false;
     return !F.type || p.discount_type === F.type;
@@ -148,6 +148,7 @@ V.promo = id => {
         <div class="small text-secondary mb-3">${fmt(p.starts_at, false)} – ${fmt(p.ends_at)}${p.quota ? ` · Kuota ${p.quota_left}/${p.quota}` : ''}</div>
         <div class="cd-plain mb-3">${countdown(p, ['active', 'soon', 'upcoming'].includes(st))}</div>
         ${p.code ? `<div class="voucher mb-3"><div class="min0"><div class="small text-secondary">Kode promo</div><code>${h(p.code)}</code></div></div>` : ''}
+        ${p.items.length ? `<h2 class="h6 fw-bold">Rincian barang</h2><ul class="ps-3">${p.items.map(r => `<li>${h(itemText(p.discount_type, r))}</li>`).join('')}</ul>` : ''}
         ${p.description ? `<p style="white-space:pre-line">${h(p.description)}</p>` : ''}
         <h2 class="h6 fw-bold mt-3">Syarat dan ketentuan</h2><p style="white-space:pre-line" class="text-secondary">${h(p.terms || 'Tidak ada catatan syarat.')}</p>
         <div class="d-flex flex-wrap gap-2">
@@ -250,7 +251,9 @@ function promoForm(p) {
     ${inp('name', 'Nama promo *', p?.name, 'required maxlength="160"')}${inp('merchant', 'Dibuat di sistem *', p?.merchant, 'required maxlength="120" list="sistemList" placeholder="Nama kasir, marketplace, dll."')}
     <datalist id="sistemList">${[...new Set(S.promos.map(x => x.merchant))].map(m => `<option value="${h(m)}">`).join('')}</datalist>
     <div class="col-md-6"><label class="form-label" for="f_discount_type">Jenis diskon *</label><select class="form-select" id="f_discount_type" name="discount_type">${opts(Object.entries(DT), p?.discount_type || 'percent')}</select><div class="invalid-feedback"></div></div>
-    ${inp('discount_value', 'Nilai diskon (% atau Rp)', p ? +p.discount_value : '', 'type="number" min="0" step="any"')}
+    <div class="col-md-6" id="valueBox">${inp('discount_value', 'Nilai cashback (% atau Rp)', p ? +p.discount_value : '', 'type="number" min="0" step="any"', 'w-100')}</div>
+    <div class="col-12" id="itemBox"><label class="form-label" id="itemTitle"></label><div id="itemRows" class="d-grid gap-2"></div>
+      <div class="text-danger small mt-1" id="itemErr"></div><button type="button" class="btn btn-soft w-100 mt-2" data-act="item-add">${ic('plus')}Tambah produk</button></div>
     ${inp('start_date', 'Tanggal mulai *', s.date, 'type="date" required', 'col-md-4')}${inp('end_date', 'Tanggal berakhir *', e.date, 'type="date" required', 'col-md-4')}${inp('end_time', 'Jam berakhir *', e.time, 'type="time" required', 'col-md-4')}
     ${p ? '' : area('notes', 'Catatan', '')}
     <div class="col-12"><button type="button" class="btn btn-soft w-100" data-bs-toggle="collapse" data-bs-target="#moreFields" aria-expanded="false">${ic('chevron-down')}Detail lainnya</button></div>
@@ -265,4 +268,35 @@ function promoForm(p) {
     </div></div>
   </div></div>
   <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">${ic('save')}Simpan</button></div></form>`);
+  S.items = p?.items.length ? { [p.discount_type]: p.items.map(r => ({ ...r })) } : {};
+  S.itemType = null;
+  showItems();
+}
+
+/* ---------- Baris barang pada form promo ---------- */
+const ITEM_COLS = {
+  percent: ['Barang yang didiskon', [['name', 'Nama barang', 'col-8'], ['value', 'Diskon %', 'col-4', 'min="0.01" max="100" step="any"']]],
+  amount: ['Barang yang didiskon', [['name', 'Nama barang', 'col-7'], ['value', 'Potongan Rp', 'col-5', 'min="1" step="any"']]],
+  bogo: ['Beli apa, gratis apa', [['buy', 'Beli barang', 'col-8'], ['buy_qty', 'Jumlah', 'col-4', 'min="1" step="1"'], ['free', 'Gratis barang', 'col-8'], ['free_qty', 'Jumlah', 'col-4', 'min="1" step="1"']]],
+  min_spend: ['Total belanja, gratis apa', [['min', 'Minimal total belanja (Rp)', 'col-12', 'min="1" step="any"'], ['free', 'Gratis barang', 'col-8'], ['free_qty', 'Jumlah', 'col-4', 'min="1" step="1"']]],
+};
+const NUM_COLS = ['value', 'buy_qty', 'free_qty', 'min'];
+const readItems = () => $$('#itemRows [data-row]').map(row => Object.fromEntries($$('[data-k]', row).map(i => [i.dataset.k, i.value.trim()])));
+function showItems() {
+  const type = $('#f_discount_type').value, def = ITEM_COLS[type];
+  if (S.itemType && ITEM_COLS[S.itemType]) S.items[S.itemType] = readItems();
+  S.itemType = type;
+  $('#itemBox').classList.toggle('d-none', !def);
+  $('#valueBox').classList.toggle('d-none', type !== 'cashback');
+  $('#itemRows').innerHTML = ''; $('#itemErr').textContent = '';
+  if (!def) return;
+  $('#itemTitle').textContent = def[0] + ' *';
+  (S.items[type]?.length ? S.items[type] : [{}]).forEach(addItem);
+}
+function addItem(data = {}) {
+  const cols = ITEM_COLS[S.itemType][1], row = document.createElement('div');
+  row.className = 'border rounded-3 p-2'; row.dataset.row = '';
+  row.innerHTML = `<div class="row g-2">${cols.map(([k, label, col, attr = 'maxlength="120"']) => `<div class="${col}"><input class="form-control" data-k="${k}" type="${NUM_COLS.includes(k) ? 'number' : 'text'}" ${attr} required placeholder="${label}" aria-label="${label}" value="${h(data[k] ?? (k.endsWith('_qty') ? 1 : ''))}"></div>`).join('')}</div>
+    <button type="button" class="btn btn-link btn-sm text-danger p-0 mt-1" data-act="item-del">Hapus baris</button>`;
+  $('#itemRows').append(row);
 }

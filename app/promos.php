@@ -1,13 +1,61 @@
 <?php
 declare(strict_types=1);
 
-const DISCOUNT_TYPES = ['percent' => 'Persentase', 'amount' => 'Potongan harga', 'cashback' => 'Cashback', 'free_shipping' => 'Gratis ongkir', 'bogo' => 'Beli 1 gratis 1'];
+const DISCOUNT_TYPES = ['percent' => 'Persentase', 'amount' => 'Potongan harga', 'cashback' => 'Cashback', 'free_shipping' => 'Gratis ongkir', 'bogo' => 'Beli barang gratis barang', 'min_spend' => 'Total belanja gratis barang'];
+
+/* Rincian barang per jenis promo: [kolom => 'text' | 'qty' | 'money' | 'value'] */
+const ITEM_FIELDS = [
+    'percent' => ['name' => 'text', 'value' => 'value'],
+    'amount' => ['name' => 'text', 'value' => 'value'],
+    'bogo' => ['buy' => 'text', 'buy_qty' => 'qty', 'free' => 'text', 'free_qty' => 'qty'],
+    'min_spend' => ['min' => 'money', 'free' => 'text', 'free_qty' => 'qty'],
+];
+
+/** Kembalikan daftar baris barang yang sudah dibersihkan, atau lempar pesan kesalahan. */
+function parse_items(string $type, mixed $raw): array
+{
+    $fields = ITEM_FIELDS[$type] ?? null;
+    $list = is_string($raw) ? json_decode($raw, true) : null;
+    if (!$fields || !is_array($list) || !$list) return [];
+    if (count($list) > 100) throw new ApiError('Maksimal 100 barang per promo', 422, ['items' => 'Maksimal 100 barang']);
+    $out = [];
+    foreach (array_values($list) as $i => $row) {
+        $clean = []; $n = $i + 1;
+        foreach ($fields as $k => $kind) {
+            $v = is_scalar($row[$k] ?? null) ? trim((string)$row[$k]) : '';
+            $ok = match ($kind) {
+                'text' => $v !== '' && mb_strlen($v) <= 120,
+                'qty' => ctype_digit($v) && (int)$v >= 1 && (int)$v <= 100000,
+                'money' => is_numeric($v) && $v > 0 && $v <= 999999999999,
+                'value' => is_numeric($v) && $v > 0 && $v <= ($type === 'percent' ? 100 : 999999999999),
+            };
+            if (!$ok) throw new ApiError("Barang baris $n belum lengkap atau tidak valid", 422, ['items' => "Periksa baris $n"]);
+            $clean[$k] = $kind === 'text' ? $v : $v + 0;
+        }
+        $out[] = $clean;
+    }
+    return $out;
+}
+
+/** Teks rincian barang untuk export. */
+function items_text(string $type, ?string $json): string
+{
+    $rp = fn($v) => 'Rp' . number_format((float)$v, 0, ',', '.');
+    return implode('; ', array_map(fn($r) => match ($type) {
+        'percent' => "{$r['name']}: {$r['value']}%",
+        'amount' => "{$r['name']}: " . $rp($r['value']),
+        'bogo' => "Beli {$r['buy_qty']} {$r['buy']} gratis {$r['free_qty']} {$r['free']}",
+        'min_spend' => 'Belanja ' . $rp($r['min']) . " gratis {$r['free_qty']} {$r['free']}",
+        default => '',
+    }, json_decode((string)$json, true) ?: []));
+}
 
 function promo_out(array $p): array
 {
     foreach (['id', 'user_id', 'category_id', 'quota', 'quota_left'] as $k) $p[$k] = $p[$k] === null ? null : (int)$p[$k];
     $p['discount_value'] = (float)$p['discount_value'];
     $p['is_favorite'] = (bool)$p['is_favorite'];
+    $p['items'] = json_decode((string)($p['items'] ?? ''), true) ?: [];
     foreach (['starts_at', 'ends_at', 'used_at', 'created_at', 'updated_at'] as $k) $p[$k] = iso($p[$k]);
     $p['logo_url'] = img_url($p['logo']); $p['banner_url'] = img_url($p['banner']);
     unset($p['share_token']);
@@ -33,7 +81,7 @@ function local_to_utc(string $date, string $time, string $tz): ?string
 }
 
 /** Validasi input form/import menjadi kolom database. */
-function validate_promo(array $in, array $user): array
+function validate_promo(array $in, array $user, bool $needItems = false): array
 {
     $s = fn(string $k) => trim((string)(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : ''));
     $e = [];
@@ -47,11 +95,25 @@ function validate_promo(array $in, array $user): array
     foreach (['description', 'terms', 'notes'] as $k) if (mb_strlen($d[$k]) > 5000) $e[$k] = 'Maksimal 5000 karakter';
     if (!isset(DISCOUNT_TYPES[$d['discount_type']])) $e['discount_type'] = 'Pilih jenis diskon';
 
-    $val = $s('discount_value') === '' ? 0 : $s('discount_value');
-    if (!is_numeric($val) || $val < 0 || $val > 999999999999) $e['discount_value'] = 'Nilai diskon harus angka positif';
-    elseif ($d['discount_type'] === 'percent' && ($val <= 0 || $val > 100)) $e['discount_value'] = 'Persentase harus 1–100';
-    elseif (in_array($d['discount_type'], ['amount', 'cashback'], true) && $val <= 0) $e['discount_value'] = 'Isi nominal diskon';
-    $d['discount_value'] = is_numeric($val) ? $val : 0;
+    $type = $d['discount_type'];
+    $items = [];
+    if ($needItems && isset(ITEM_FIELDS[$type])) {
+        try { $items = parse_items($type, $in['items'] ?? null); if (!$items) $e['items'] = 'Isi minimal satu barang'; }
+        catch (ApiError $x) { $e['items'] = $x->getMessage(); }
+        $d['items'] = $items ? json_encode($items, JSON_UNESCAPED_UNICODE) : null;
+        $d['discount_value'] = match ($type) {
+            'percent', 'amount' => $items ? max(array_column($items, 'value')) : 0,
+            'min_spend' => $items ? min(array_column($items, 'min')) : 0,
+            default => 0,
+        };
+    } else {
+        $val = $s('discount_value') === '' ? 0 : $s('discount_value');
+        if (!is_numeric($val) || $val < 0 || $val > 999999999999) $e['discount_value'] = 'Nilai diskon harus angka positif';
+        elseif ($type === 'percent' && ($val <= 0 || $val > 100)) $e['discount_value'] = 'Persentase harus 1–100';
+        elseif (in_array($type, ['amount', 'cashback'], true) && $val <= 0) $e['discount_value'] = 'Isi nominal diskon';
+        $d['discount_value'] = is_numeric($val) ? $val : 0;
+        if ($needItems) $d['items'] = null;
+    }
 
     $d['starts_at'] = local_to_utc($s('start_date'), '00:00', $user['timezone']);
     $d['ends_at'] = local_to_utc($s('end_date'), substr($s('end_time') ?: '23:59', 0, 5), $user['timezone']);

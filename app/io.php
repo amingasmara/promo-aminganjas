@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const EXPORT_COLS = ['name' => 'Nama Promo', 'merchant' => 'Sistem Asal', 'category' => 'Kategori', 'code' => 'Kode Promo', 'discount_type' => 'Jenis Diskon',
     'discount_value' => 'Nilai Diskon', 'start_date' => 'Tanggal Mulai', 'end_date' => 'Tanggal Berakhir', 'end_time' => 'Jam Berakhir',
-    'description' => 'Deskripsi', 'terms' => 'Syarat', 'url' => 'Link', 'status' => 'Status', 'notes' => 'Catatan', 'quota' => 'Kuota', 'quota_left' => 'Sisa Kuota'];
+    'description' => 'Deskripsi', 'terms' => 'Syarat', 'url' => 'Link', 'status' => 'Status', 'notes' => 'Catatan', 'quota' => 'Kuota', 'quota_left' => 'Sisa Kuota', 'detail' => 'Rincian Barang'];
 
 function export_rows(array $user): array
 {
@@ -14,6 +14,7 @@ function export_rows(array $user): array
         $p['start_date'] = $loc($p['starts_at'])->format('Y-m-d');
         $p['end_date'] = $loc($p['ends_at'])->format('Y-m-d');
         $p['end_time'] = $loc($p['ends_at'])->format('H:i');
+        $p['detail'] = items_text($p['discount_type'], $p['items']);
         $p['discount_type'] = DISCOUNT_TYPES[$p['discount_type']];
         $p['discount_value'] = (float)$p['discount_value'];
         $out[] = array_map(fn($k) => (string)($p[$k] ?? ''), array_keys(EXPORT_COLS));
@@ -146,6 +147,8 @@ function import_table(array $table, array $user): array
         try {
             $d = validate_promo($in, $user);
             if (val('SELECT 1 FROM promos WHERE user_id=? AND name=? AND merchant=? AND ends_at=?', [$user['id'], $d['name'], $d['merchant'], $d['ends_at']])) { $skipped++; continue; }
+            try { $list = parse_items((string)$d['discount_type'], $d['items']); } catch (ApiError) { $list = []; }
+            $d['items'] = $list ? json_encode($list, JSON_UNESCAPED_UNICODE) : null;
             $d['category_id'] = category_by_name((int)$user['id'], $in['category'] ?? '');
             schedule_reminders(insert_promo((int)$user['id'], $d));
             $ok++;
@@ -154,7 +157,7 @@ function import_table(array $table, array $user): array
     return ['imported' => $ok, 'skipped' => $skipped, 'errors' => array_slice($errors, 0, 20)];
 }
 
-const BACKUP_FIELDS = ['name', 'merchant', 'code', 'description', 'discount_type', 'discount_value', 'starts_at', 'ends_at', 'terms', 'url', 'status', 'quota', 'quota_left', 'is_favorite', 'used_at', 'notes'];
+const BACKUP_FIELDS = ['name', 'merchant', 'code', 'description', 'discount_type', 'discount_value', 'starts_at', 'ends_at', 'terms', 'url', 'status', 'quota', 'quota_left', 'is_favorite', 'used_at', 'notes', 'items'];
 
 function make_backup(array $user): array
 {

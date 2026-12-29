@@ -176,6 +176,11 @@ const ACT = {
   async 'banner-del'(el) { if (!confirm('Hapus banner?')) return; await api('admin.banner.delete', { id: el.dataset.id }); await done('Banner dihapus'); },
   async 'email-test'() { await api('admin.email.test', {}); toast('Email tes terkirim'); },
 };
+Object.assign(ACT, {
+  'item-add': () => { if ($$('#itemRows [data-row]').length < 100) { addItem(); $('#itemRows [data-row]:last-child input').focus(); } },
+  'item-del': el => { if ($$('#itemRows [data-row]').length > 1) el.closest('[data-row]').remove(); else el.closest('[data-row]').querySelectorAll('input').forEach(i => i.value = i.dataset.k.endsWith('_qty') ? 1 : ''); },
+});
+document.addEventListener('change', e => { if (e.target.id === 'f_discount_type') showItems(); });
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act;
@@ -212,9 +217,12 @@ const FORMS = {
     for (const i of f.elements) if (i.name && !i.checkValidity()) invalid(i.name, i.validity.valueMissing ? 'Wajib diisi' : 'Isian tidak valid');
     for (const k of ['logo', 'banner']) if (f.elements[k].files[0]?.size > 12 * 1048576) invalid(k, 'Maksimal 12 MB');
     if (f.end_date.value && f.end_date.value < f.start_date.value) invalid('end_date', 'Harus setelah tanggal mulai');
+    const hasItems = !!ITEM_COLS[f.discount_type.value];
+    if (hasItems) $$('#itemRows [data-k]', f).forEach(i => { if (!i.checkValidity() || !i.value.trim()) i.classList.add('is-invalid'); });
+    $('#itemErr').textContent = $('#itemRows .is-invalid') ? 'Lengkapi nama barang, jumlah, dan nilainya.' : '';
     if ($('.is-invalid', f)) { $('.is-invalid', f).focus(); return; }
-    try { await api('promo.save', await fd(f)); closeModal(); await done('Promo disimpan'); }
-    catch (e) { Object.entries(e.fields || {}).forEach(([k, m]) => invalid(k, m)); throw e; }
+    try { const data = await fd(f); data.set('items', JSON.stringify(hasItems ? readItems() : [])); if (f.discount_type.value !== 'cashback') data.set('discount_value', ''); await api('promo.save', data); closeModal(); await done('Promo disimpan'); }
+    catch (e) { Object.entries(e.fields || {}).forEach(([k, m]) => k === 'items' ? $('#itemErr').textContent = m : invalid(k, m)); throw e; }
   },
   async catForm(f) { await api(f.dataset.admin ? 'admin.category.save' : 'category.save', obj(f)); closeModal(); await done('Kategori disimpan'); },
   async reminderForm(f) { await api('reminder.add', { ...obj(f), id: f.dataset.id }); await done('Pengingat ditambahkan'); },
