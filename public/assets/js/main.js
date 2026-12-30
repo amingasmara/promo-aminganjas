@@ -127,7 +127,7 @@ const ACT = {
   edit: el => promoForm(promoById(el.dataset.id)),
   async del(el) {
     const p = promoById(el.dataset.id);
-    if (!confirm(`Hapus promo "${p.name}"?`)) return;
+    if (!await ask('Hapus promo?', `"${p.name}" akan dihapus permanen.`)) return;
     await api('promo.delete', { id: p.id });
     if (location.hash.startsWith('#/promo/')) location.hash = '#/promos';
     await done('Promo dihapus');
@@ -160,20 +160,20 @@ const ACT = {
   'cal-mode'(el) { CAL.mode = el.dataset.mode; CAL.cursor = CAL.selected; render(true); },
   'cat-new': el => openModal(catForm(null, el.dataset.admin)),
   'cat-edit': el => openModal(catForm(catById(el.dataset.id), el.dataset.admin)),
-  async 'cat-del'(el) { if (!confirm('Hapus kategori ini? Promo di dalamnya menjadi tanpa kategori.')) return; await api(el.dataset.admin ? 'admin.category.delete' : 'category.delete', { id: el.dataset.id }); await done('Kategori dihapus'); },
+  async 'cat-del'(el) { if (!await ask('Hapus kategori?', 'Promo di dalamnya menjadi tanpa kategori.')) return; await api(el.dataset.admin ? 'admin.category.delete' : 'category.delete', { id: el.dataset.id }); await done('Kategori dihapus'); },
   async 'rm-del'(el) { await api('reminder.delete', { id: el.dataset.id }); await done('Pengingat dihapus'); },
   async read(el) { await api('notifications.read', { id: el.dataset.id }); await poll(); render(true); },
   async 'read-all'() { await api('notifications.read', {}); await poll(); render(true); },
-  async 'clear-notif'() { if (!confirm('Hapus semua notifikasi?')) return; await api('notifications.clear', {}); await poll(); render(true); },
+  async 'clear-notif'() { if (!await ask('Hapus semua notifikasi?', 'Notifikasi yang dihapus tidak bisa dikembalikan.')) return; await api('notifications.clear', {}); await poll(); render(true); },
   'push-on': () => pushOn(),
   async 'push-off'() { const s = await pushSub(); if (s) { await api('push.unsubscribe', { endpoint: s.endpoint }); await s.unsubscribe(); } pushStatus(); toast('Push dimatikan di perangkat ini'); },
   async test() { if (S.user.prefs.sound) beep(); const r = await api('notify.test', {}); toast('Tes dikirim lewat: ' + r.channels); await poll(); },
   async install() { S.installEvent?.prompt(); S.installEvent = null; $('#installBtn').classList.add('d-none'); },
   async logout() { const s = await pushSub().catch(() => null); await api('logout', { endpoint: s?.endpoint || '' }); await s?.unsubscribe(); location.href = './'; },
   'user-edit': el => userForm(A.users.find(u => +u.id === +el.dataset.id)),
-  async 'user-del'(el) { if (!confirm('Hapus pengguna beserta seluruh datanya?')) return; await api('admin.user.delete', { id: el.dataset.id }); render(true); toast('Pengguna dihapus'); },
+  async 'user-del'(el) { if (!await ask('Hapus pengguna?', 'Seluruh datanya ikut terhapus permanen.')) return; await api('admin.user.delete', { id: el.dataset.id }); render(true); toast('Pengguna dihapus'); },
   'banner-edit': el => bannerForm(A.banners.find(b => +b.id === +el.dataset.id)),
-  async 'banner-del'(el) { if (!confirm('Hapus banner?')) return; await api('admin.banner.delete', { id: el.dataset.id }); await done('Banner dihapus'); },
+  async 'banner-del'(el) { if (!await ask('Hapus banner?', 'Banner tidak lagi tampil di dashboard.')) return; await api('admin.banner.delete', { id: el.dataset.id }); await done('Banner dihapus'); },
   async 'email-test'() { await api('admin.email.test', {}); toast('Email tes terkirim'); },
 };
 Object.assign(ACT, {
@@ -189,9 +189,9 @@ document.addEventListener('keydown', e => {
 });
 Object.assign(ACT, {
   'memo-edit': el => memoEdit(S.memos.find(x => x.id === +el.dataset.id)),
-  async 'memo-del'(el) { if (!confirm('Hapus catatan ini?')) return; await api('memo.delete', { id: el.dataset.id }); await done('Catatan dihapus'); },
+  async 'memo-del'(el) { if (!await ask('Hapus catatan?', `"${S.memos.find(m => m.id === +el.dataset.id)?.title || 'Catatan ini'}" akan dihapus permanen.`)) return; await api('memo.delete', { id: el.dataset.id }); await done('Catatan dihapus'); },
   'pend-row': () => { addPendingRow(); $('#pendRows > :last-child input').focus(); },
-  async 'pend-del'(el) { if (!confirm('Hapus barang ini dari daftar?')) return; await api('pending.delete', { id: el.dataset.id }); await done('Barang dihapus'); },
+  async 'pend-del'(el) { if (!await ask('Hapus barang?', 'Barang dikeluarkan dari daftar Belum Promo.')) return; await api('pending.delete', { id: el.dataset.id }); await done('Barang dihapus'); },
   end: el => {
     const p = S.promos.find(x => x.id === +el.dataset.id);
     const btn = (reason, icon, label) => `<button class="btn btn-soft btn-lg text-start" data-act="end-do" data-id="${p.id}" data-reason="${reason}">${ic(icon)}${label}</button>`;
@@ -286,7 +286,7 @@ const FORMS = {
     if (r.errors.length) openModal(`${modalHead('Baris yang gagal diimport')}<div class="modal-body">${r.errors.map(x => `<div>${h(x)}</div>`).join('')}</div>`);
   },
   async restoreForm(f) {
-    if (f.replace.checked && !confirm('Semua promo yang ada akan diganti isi backup. Lanjutkan?')) return;
+    if (f.replace.checked && !await ask('Ganti semua promo?', 'Semua promo yang ada akan diganti isi backup.', 'Lanjutkan', 'triangle-alert', 'warning')) return;
     const r = await api('restore', new FormData(f)); await done(`${r.restored} promo dipulihkan, ${r.skipped} dilewati`);
   },
   async userForm(f) { await api('admin.user.save', obj(f)); closeModal(); render(true); toast('Pengguna disimpan'); },

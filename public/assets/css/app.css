@@ -100,3 +100,6 @@ a.stat:hover,.promo-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px
 .day-pick span{display:block;min-width:46px;text-align:center;padding:8px 6px;border-radius:11px;background:var(--soft);color:var(--bs-link-color);font-weight:700;font-size:.8rem;cursor:pointer}
 .day-pick input:checked+span{background:var(--brand);color:#fff}
 .day-pick input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+.ask-dialog{max-width:380px;margin-left:auto;margin-right:auto;padding:0 12px}
+.ask-ico{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;margin:0 auto 16px}
+.ask-ico svg{width:30px;height:30px}

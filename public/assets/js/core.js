@@ -139,6 +139,20 @@ function openModal(html) {
   bootstrap.Modal.getOrCreateInstance('#modal').show();
 }
 const closeModal = () => bootstrap.Modal.getOrCreateInstance('#modal').hide();
+/** Dialog konfirmasi bergaya aplikasi, pengganti confirm() bawaan browser. */
+function ask(title, text = '', ok = 'Hapus', icon = 'trash-2', tone = 'danger') {
+  return new Promise(resolve => {
+    const box = document.createElement('div');
+    box.className = 'modal fade'; box.id = 'ask'; box.tabIndex = -1; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-labelledby', 'askTitle');
+    box.innerHTML = `<div class="modal-dialog modal-dialog-centered ask-dialog"><div class="modal-content"><div class="modal-body text-center p-4"><div class="ask-ico text-${tone} bg-${tone}-subtle">${ic(icon)}</div><h2 class="h5 fw-bold text-break" id="askTitle">${h(title)}</h2><p class="text-secondary text-break mb-4">${h(text)}</p><div class="d-flex gap-2"><button type="button" class="btn btn-soft btn-lg flex-fill" data-bs-dismiss="modal">Batal</button><button type="button" class="btn btn-${tone} btn-lg flex-fill" data-ok>${h(ok)}</button></div></div></div></div>`;
+    document.body.append(box); icons();
+    const modal = new bootstrap.Modal(box); let yes = false;
+    box.addEventListener('click', e => { if (e.target.closest('[data-ok]')) { yes = true; modal.hide(); } });
+    box.addEventListener('shown.bs.modal', () => box.querySelector('[data-bs-dismiss]').focus());
+    box.addEventListener('hidden.bs.modal', () => { modal.dispose(); box.remove(); resolve(yes); });
+    modal.show();
+  });
+}
 const modalHead = t => `<div class="modal-header"><h2 class="modal-title h5 fw-bold">${h(t)}</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>`;
 const empty = (icon, title, text, action = '') => `<div class="empty"><div class="ico">${ic(icon)}</div><h3 class="h6 fw-bold text-body">${h(title)}</h3><p class="mb-3">${h(text)}</p>${action}</div>`;
 const addBtn = `<button class="btn btn-primary" data-act="new">${ic('plus')}Tambah promo</button>`;
