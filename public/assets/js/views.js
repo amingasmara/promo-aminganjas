@@ -156,7 +156,7 @@ V.promo = id => {
   return {
     html: `<a href="#/promos" class="d-inline-flex gap-1 align-items-center mb-2 fw-bold">${ic('arrow-left')}Kembali</a>
     <div class="row g-3"><div class="col-lg-8">
-      <div class="card overflow-hidden mb-3"><div class="promo-banner" style="--c:${h(c.color)};aspect-ratio:16/6">${p.banner_url ? `<img src="${h(p.banner_url)}" alt="Banner ${h(p.name)}">` : h(discount(p))}</div>
+      <div class="card overflow-hidden mb-3">${p.banner_url ? `<a href="${h(p.banner_url)}" target="_blank" rel="noopener" style="background:${h(c.color)}14"><img class="promo-full" src="${h(p.banner_url)}" alt="Banner ${h(p.name)}"></a>` : `<div class="promo-banner" style="--c:${h(c.color)};aspect-ratio:16/6">${h(discount(p))}</div>`}
         <div class="p-3 p-md-4"><div class="d-flex gap-3 align-items-center mb-3">${logo(p)}<div class="min0"><h1 class="h4 fw-bold m-0">${h(p.name)}</h1><div class="text-secondary">${h(place(p))} · ${h(c.name)}</div></div></div>
         <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">${pill(p)}<span class="h5 fw-bold m-0" style="color:var(--accent)">${h(discount(p))}</span></div>
         <div class="small text-secondary mb-3">${fmt(p.starts_at, false)} – ${fmt(p.ends_at)}${p.quota ? ` · Kuota ${p.quota_left}/${p.quota}` : ''}</div>
