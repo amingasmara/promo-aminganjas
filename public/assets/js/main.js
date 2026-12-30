@@ -197,7 +197,7 @@ Object.assign(ACT, {
   },
   async 'end-do'(el) { await api('promo.end', { id: el.dataset.id, reason: el.dataset.reason }); closeModal(); await done('Promo diakhiri'); },
   async reopen(el) { await api('promo.end', { id: el.dataset.id, reason: '' }); await done('Promo diaktifkan lagi'); },
-  'live-store': () => { Object.assign(F, { q: '', status: 'live', category: '', type: '', store: '', sort: 'store' }); render(true); },
+  'live-store': () => { Object.assign(F, { q: '', status: '', category: '', type: '', store: '', sort: 'store' }); render(true); },
   'pend-edit': el => pendingEdit(S.pending.find(x => x.id === +el.dataset.id)),
   'pend-promo': el => {
     const ids = el.dataset.id ? [+el.dataset.id] : $$('[data-pick]:checked').map(i => +i.value);

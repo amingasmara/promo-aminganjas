@@ -36,7 +36,7 @@ V.dashboard = () => {
   const t = today();
   const todays = P.filter(p => p.status === 'aktif' && !p.used_at && (parts(p.starts_at).date === t || parts(p.ends_at).date === t)).sort(byEnd);
   const next = live[0];
-  const stat = (n, label, icon, filter) => `<div class="col-6 col-lg-3"><a class="card stat" href="#/promos?status=${filter}"><span class="ico">${ic(icon)}</span><div><b>${n}</b><span class="text-secondary small">${label}</span></div></a></div>`;
+  const stat = (n, label, icon, filter) => `<div class="col-6 col-lg-3"><a class="card stat" href="${['expired', 'upcoming'].includes(filter) ? '#/history' : '#/promos?status=' + filter}"><span class="ico">${ic(icon)}</span><div><b>${n}</b><span class="text-secondary small">${label}</span></div></a></div>`;
   return {
     html: `<h1 class="h4 fw-bold mb-3">Halo, ${h(S.user.name.split(' ')[0])}</h1>
     ${S.banners.map(b => `<${b.link ? `a href="${h(b.link)}" target="_blank" rel="noopener"` : 'div'} class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body">${b.image_url ? `<img src="${h(b.image_url)}" alt="" style="width:96px;height:56px;object-fit:cover;border-radius:10px">` : `<span class="logo">${ic('megaphone')}</span>`}<div class="min0"><b>${h(b.title)}</b><div class="small text-secondary">${h(b.subtitle || '')}</div></div></${b.link ? 'a' : 'div'}>`).join('')}
@@ -49,7 +49,7 @@ V.dashboard = () => {
       <div class="col-lg-6">${panel('Segera berakhir', soon, 'Aman, belum ada yang mendesak.', '#/promos?status=soon')}</div>
       <div class="col-lg-8"><div class="card p-3 h-100"><h2 class="h6 fw-bold">Statistik promo bulanan</h2><div style="height:260px"><canvas id="chart" aria-label="Grafik promo per bulan"></canvas></div></div></div>
       <div class="col-lg-4"><div class="card p-3 h-100"><div class="d-flex justify-content-between"><h2 class="h6 fw-bold">Kalender promo</h2><a class="small fw-bold" href="#/calendar">Buka</a></div>${calGrid(t.slice(0, 7), 'month', '', true)}</div></div>
-      <div class="col-lg-6">${panel('Akan datang', upcoming, 'Belum ada promo terjadwal.', '#/promos?status=upcoming')}</div>
+      <div class="col-lg-6">${panel('Akan datang', upcoming, 'Belum ada promo terjadwal.', '#/history')}</div>
       <div class="col-lg-6">${panel('Sudah berakhir', expired, 'Belum ada promo yang berakhir.', '#/history')}</div>
     </div>`,
     after() {
@@ -66,8 +66,9 @@ V.dashboard = () => {
 function filtered() {
   const q = F.q.trim().toLowerCase();
   const list = S.promos.filter(p => {
+    if (!isLive(p)) return false; // tab Promo hanya promo yang sedang aktif
     if (q && ![p.name, p.store, p.merchant, p.code, p.description, p.notes, ...(p.items || []).map(r => itemText(p.discount_type, r)), cat(p.category_id).name].join(' ').toLowerCase().includes(q)) return false;
-    if (F.status === 'live' ? !isLive(p) : F.status === 'fav' ? !p.is_favorite : F.status && state(p) !== F.status) return false;
+    if (F.status === 'soon' && state(p) !== 'soon') return false;
     if (F.category && +p.category_id !== +F.category) return false;
     if (F.store && p.store !== F.store) return false;
     return !F.type || p.discount_type === F.type;
@@ -82,7 +83,7 @@ function filtered() {
 const opts = (arr, sel) => arr.map(([v, l]) => `<option value="${h(v)}" ${String(v) === String(sel) ? 'selected' : ''}>${h(l)}</option>`).join('');
 const resultHtml = () => {
   const list = filtered();
-  if (F.sort !== 'store' || !list.length) return grid(list, empty('search-x', S.promos.length ? 'Tidak ada yang cocok' : 'Belum ada promo', S.promos.length ? 'Ubah kata kunci atau filter.' : 'Tambahkan promo pertamamu.', addBtn));
+  if (F.sort !== 'store' || !list.length) return grid(list, empty('search-x', S.promos.some(isLive) ? 'Tidak ada yang cocok' : 'Belum ada promo aktif', S.promos.some(isLive) ? 'Ubah kata kunci atau filter.' : 'Promo yang akan datang atau sudah selesai ada di menu Riwayat.', addBtn));
   return [...new Set(list.map(p => p.store))].map(store => {
     const group = list.filter(p => p.store === store);
     return `<h2 class="h6 fw-bold d-flex align-items-center gap-2 mt-3 mb-2 store-head">${ic('store')}${h(store || 'Tanpa nama toko')} <span class="text-secondary fw-normal">(${group.length})</span></h2>${grid(group, '')}`;
@@ -90,12 +91,12 @@ const resultHtml = () => {
 };
 
 V.promos = () => ({
-  html: `<div class="d-flex justify-content-between align-items-center mb-3 gap-2"><h1 class="h4 fw-bold m-0">Semua promo</h1>${addBtn}</div>
+  html: `<div class="d-flex justify-content-between align-items-center mb-3 gap-2"><h1 class="h4 fw-bold m-0">Promo aktif</h1>${addBtn}</div>
   <button class="btn btn-soft mb-3" data-act="live-store">${ic('store')}Promo aktif per toko</button>
   <div class="row g-2 mb-3">
     <div class="col-12 col-lg-4"><input class="form-control" id="fq" type="search" placeholder="Cari nama, toko, barang, kode, catatan" value="${h(F.q)}" data-filter="q"></div>
-    <div class="col-6 col-lg-2"><select class="form-select" data-filter="store" aria-label="Toko">${opts([['', 'Semua toko'], ...[...new Set(S.promos.map(p => p.store).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')).map(x => [x, x])], F.store)}</select></div>
-    <div class="col-6 col-lg-2"><select class="form-select" data-filter="status">${opts([['', 'Semua status'], ['live', 'Sedang berlaku'], ['soon', 'Segera berakhir'], ['upcoming', 'Akan datang'], ['expired', 'Berakhir'], ['off', 'Nonaktif']], F.status)}</select></div>
+    <div class="col-6 col-lg-2"><select class="form-select" data-filter="store" aria-label="Toko">${opts([['', 'Semua toko'], ...[...new Set(S.promos.filter(isLive).map(p => p.store).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id')).map(x => [x, x])], F.store)}</select></div>
+    <div class="col-6 col-lg-2"><select class="form-select" data-filter="status">${opts([['', 'Semua aktif'], ['soon', 'Segera berakhir']], F.status)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="category">${opts([['', 'Semua kategori'], ...S.categories.map(c => [c.id, c.name])], F.category)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="type">${opts([['', 'Semua jenis'], ...Object.entries(DT)], F.type)}</select></div>
     <div class="col-6 col-lg-2"><select class="form-select" data-filter="sort">${opts([['end_asc', 'Berakhir terdekat'], ['end_desc', 'Berakhir terjauh'], ['new', 'Terbaru'], ['name', 'Nama A–Z'], ['store', 'Nama toko A–Z']], F.sort)}</select></div>
@@ -103,7 +104,8 @@ V.promos = () => ({
 });
 V.history = () => {
   const list = S.promos.filter(p => ['expired', 'off', 'used'].includes(state(p))).sort((a, b) => byEnd(b, a));
-  return { html: `<h1 class="h4 fw-bold mb-3">Riwayat promo</h1>${grid(list, empty('history', 'Riwayat masih kosong', 'Promo yang sudah berakhir atau nonaktif akan muncul di sini.'))}` };
+  const next = S.promos.filter(p => state(p) === 'upcoming').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  return { html: `${next.length ? `<h2 class="h4 fw-bold mb-3">Akan datang</h2><div class="mb-4">${grid(next, '')}</div>` : ''}<h1 class="h4 fw-bold mb-3">Riwayat promo</h1>${grid(list, empty('history', 'Riwayat masih kosong', 'Promo yang sudah berakhir atau nonaktif akan muncul di sini.'))}` };
 };
 
 /* ---------- Kalender ---------- */
