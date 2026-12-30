@@ -234,6 +234,7 @@ async function fd(f) {
   return data;
 }
 const obj = f => Object.fromEntries(new FormData(f));
+const memoData = f => ({ ...obj(f), days: $$('[name=day]:checked', f).map(i => i.value).join(',') });
 const FORMS = {
   async authForm(f) {
     try { await api(f.dataset.mode, { ...obj(f), timezone: deviceTz }); location.hash = '#/dashboard'; location.reload(); }
@@ -255,9 +256,9 @@ const FORMS = {
   },
   async memoForm(f) {
     if (!f.elements.title.value.trim()) return toast('Isi judul catatan', 'danger');
-    await api('memo.add', obj(f)); f.reset(); document.activeElement.blur(); await done('Catatan disimpan');
+    await api('memo.add', memoData(f)); f.reset(); document.activeElement.blur(); await done('Catatan disimpan');
   },
-  async memoEditForm(f) { await api('memo.update', obj(f)); closeModal(); await done('Catatan diperbarui'); },
+  async memoEditForm(f) { await api('memo.update', memoData(f)); closeModal(); await done('Catatan diperbarui'); },
   async pendingForm(f) {
     const data = new FormData(), items = [];
     for (const row of $$('#pendRows > div', f)) {

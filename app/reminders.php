@@ -101,5 +101,27 @@ function process_due_reminders(?int $userId = null, int $limit = 500): int
         deliver((int)$r['user_id'], (int)$r['promo_id'], $r['type'], $t, $b);
         $sent++;
     }
+    return $sent + process_memo_reminders($userId);
+}
+
+/** Catatan pengingat: kirim notifikasi di hari (mingguan) atau tanggal yang dipilih, pada jamnya. */
+function process_memo_reminders(?int $userId = null): int
+{
+    $sql = "SELECT m.id, m.user_id, m.title, m.body, m.due_date, m.remind_days, m.remind_time, m.last_sent, u.timezone
+            FROM memos m JOIN users u ON u.id=m.user_id WHERE u.is_active=1 AND (m.remind_days<>'' OR m.due_date IS NOT NULL)";
+    $args = [];
+    if ($userId) { $sql .= ' AND m.user_id=?'; $args[] = $userId; }
+    $sent = 0;
+    foreach (rows($sql, $args) as $m) {
+        $now = new DateTime('now', new DateTimeZone(valid_tz($m['timezone']) ? $m['timezone'] : 'UTC'));
+        $today = $now->format('Y-m-d');
+        $match = $m['due_date'] === $today || in_array($now->format('N'), explode(',', (string)$m['remind_days']), true);
+        if (!$match || $m['last_sent'] === $today || $now->format('H:i') < $m['remind_time']) continue;
+        // Klaim dulu agar tidak terkirim dua kali
+        if (!q('UPDATE memos SET last_sent=? WHERE id=? AND (last_sent IS NULL OR last_sent<>?)', [$today, $m['id'], $today])->rowCount()) continue;
+        $title = $m['title'] !== '' ? $m['title'] : 'Catatan';
+        deliver((int)$m['user_id'], null, 'memo', "Pengingat: $title", $m['body'] !== '' ? $m['body'] : $title);
+        $sent++;
+    }
     return $sent;
 }

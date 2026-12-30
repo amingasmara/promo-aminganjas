@@ -165,7 +165,7 @@ function make_backup(array $user): array
     $out = ['app' => 'promo-reminder', 'version' => 1, 'exported_at' => gmdate('c'), 'prefs' => prefs($user),
         'categories' => rows('SELECT name,color,icon FROM categories WHERE user_id=?', [$user['id']]),
         'pending' => [], 'promos' => [],
-        'memos' => rows('SELECT title,body,due_date FROM memos WHERE user_id=? ORDER BY id', [$user['id']])];
+        'memos' => rows('SELECT title,body,due_date,remind_days,remind_time FROM memos WHERE user_id=? ORDER BY id', [$user['id']])];
     $bytes = 0;
     foreach (rows('SELECT p.*, c.name category FROM promos p LEFT JOIN categories c ON c.id=p.category_id WHERE p.user_id=?', [$user['id']]) as $p) {
         $item = array_intersect_key($p, array_flip(BACKUP_FIELDS));

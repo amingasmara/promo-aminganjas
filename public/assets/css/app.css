@@ -96,3 +96,7 @@ a.stat:hover,.promo-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .stat{flex-direction:row!important}
+.day-pick input{position:absolute;opacity:0;width:1px;height:1px}
+.day-pick span{display:block;min-width:46px;text-align:center;padding:8px 6px;border-radius:11px;background:var(--soft);color:var(--bs-link-color);font-weight:700;font-size:.8rem;cursor:pointer}
+.day-pick input:checked+span{background:var(--brand);color:#fff}
+.day-pick input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}

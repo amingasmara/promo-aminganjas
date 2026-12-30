@@ -114,7 +114,7 @@ function clear_pending(int $uid, string $ids, string $itemsJson): void
     }
 }
 
-/** Catatan pengingat di dashboard: [judul, rincian, tanggal ingat]. */
+/** Catatan pengingat di dashboard: [judul, rincian, tanggal, hari ingat (1=Senin..7=Minggu), jam]. */
 function memo_fields(mixed $r): array
 {
     $v = fn(string $k) => trim((string)(is_array($r) && is_scalar($r[$k] ?? null) ? $r[$k] : ''));
@@ -126,19 +126,32 @@ function memo_fields(mixed $r): array
         $d = DateTime::createFromFormat('!Y-m-d', $date);
         if (!$d || $d->format('Y-m-d') !== $date) throw new ApiError('Tanggal tidak valid', 422);
     }
-    return [$title, $body, $date === '' ? null : $date];
+    $days = array_unique(array_filter(explode(',', $v('days') !== '' ? $v('days') : $v('remind_days')), fn($d) => preg_match('/^[1-7]$/', $d) === 1));
+    sort($days);
+    $time = substr($v('remind_time'), 0, 5);
+    if ($time === '') $time = '08:00';
+    if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) throw new ApiError('Jam tidak valid', 422);
+    return [$title, $body, $date === '' ? null : $date, implode(',', $days), $time];
+}
+/** Jam pengingat hari ini sudah lewat saat disimpan -> anggap sudah dikirim, mulai lagi di hari berikutnya. */
+function memo_last_sent(int $uid, string $time): ?string
+{
+    $tz = (string)val('SELECT timezone FROM users WHERE id=?', [$uid]);
+    $now = new DateTime('now', new DateTimeZone(valid_tz($tz) ? $tz : 'UTC'));
+    return $time <= $now->format('H:i') ? $now->format('Y-m-d') : null;
 }
 function add_memo(int $uid, mixed $in): void
 {
     $f = memo_fields($in);
     if ((int)val('SELECT COUNT(*) FROM memos WHERE user_id=?', [$uid]) >= 200) throw new ApiError('Catatan sudah 200. Hapus yang sudah tidak perlu dulu.', 422);
-    q('INSERT INTO memos (user_id,title,body,due_date) VALUES (?,?,?,?)', [$uid, ...$f]);
+    q('INSERT INTO memos (user_id,title,body,due_date,remind_days,remind_time,last_sent) VALUES (?,?,?,?,?,?,?)', [$uid, ...$f, memo_last_sent($uid, $f[4])]);
 }
 function update_memo(int $uid, array $in): void
 {
     $id = (int)($in['id'] ?? 0);
     if (!val('SELECT 1 FROM memos WHERE id=? AND user_id=?', [$id, $uid])) throw new ApiError('Catatan tidak ditemukan', 404);
-    q('UPDATE memos SET title=?, body=?, due_date=? WHERE id=? AND user_id=?', [...memo_fields($in), $id, $uid]);
+    $f = memo_fields($in);
+    q('UPDATE memos SET title=?, body=?, due_date=?, remind_days=?, remind_time=?, last_sent=? WHERE id=? AND user_id=?', [...$f, memo_last_sent($uid, $f[4]), $id, $uid]);
 }
 
 /** Teks rincian barang untuk export. */
