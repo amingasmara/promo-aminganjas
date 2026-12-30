@@ -52,23 +52,42 @@ function memoEdit(m) {
 }
 
 /* ---------- Dashboard ---------- */
+const daysLeft = (p, t) => {
+  const n = Math.round((Date.parse(parts(p.ends_at).date) - Date.parse(t)) / 864e5);
+  return n <= 0 ? 'Berakhir hari ini' : n === 1 ? 'Berakhir besok' : `Sisa ${n} hari`;
+};
+const todayRow = (href, icon, title, detail, tag, cls) => `<a class="row-item" href="${href}"><span class="logo">${ic(icon)}</span><div class="min0 flex-grow-1"><div class="fw-bold text-break">${h(title)}</div><div class="small text-secondary text-break">${h(detail)}</div></div><span class="pill ${cls}">${h(tag)}</span></a>`;
+function attention(soon, upcoming, t) {
+  const weekday = String(new Date(t + 'T12:00:00Z').getUTCDay() || 7);
+  const rows = [
+    ...soon.map(p => todayRow('#/promo/' + p.id, 'hourglass', p.name, [p.store, discount(p)].filter(Boolean).join(' · '), daysLeft(p, t), 'st-soon')),
+    ...upcoming.filter(p => parts(p.starts_at).date <= addDays(t, 1)).map(p => todayRow('#/promo/' + p.id, 'calendar-clock', p.name, [p.store, discount(p)].filter(Boolean).join(' · '), parts(p.starts_at).date === t ? 'Mulai hari ini' : 'Mulai besok', 'st-upcoming')),
+    ...S.memos.filter(m => m.due_date === t || (m.remind_days || '').split(',').includes(weekday)).map(m => todayRow('#/dashboard', 'sticky-note', m.title || 'Catatan', m.body, 'Catatan ' + m.remind_time, 'st-upcoming'))
+  ];
+  return rows.join('') || '<div class="text-secondary small py-3 text-center">Aman, tidak ada yang mendesak hari ini.</div>';
+}
+function byStore(live, t) {
+  if (!live.length) return '<div class="text-secondary small py-3 text-center">Belum ada promo aktif.</div>';
+  return [...new Set(live.map(p => p.store))].sort((a, b) => !a - !b || a.localeCompare(b, 'id')).map(store => {
+    const list = live.filter(p => p.store === store);
+    return `<h3 class="small fw-bold text-uppercase text-secondary mt-3 mb-0">${h(store || 'Tanpa nama toko')} (${list.length})</h3>${list.map(p => `<a class="row-item align-items-start flex-wrap" href="#/promo/${p.id}"><div class="min0 flex-grow-1"><div class="fw-bold text-break">${h(p.name)}</div>${p.items.length ? p.items.slice(0, 3).map(r => `<div class="small text-break">${h(itemText(p.discount_type, r))}</div>`).join('') + (p.items.length > 3 ? `<div class="small text-secondary">+${p.items.length - 3} produk lainnya</div>` : '') : `<div class="small text-break">${h(discount(p))}</div>`}<div class="small text-secondary">${fmt(p.starts_at, false)} – ${fmt(p.ends_at, false)}</div></div><span class="pill st-${state(p)}">${daysLeft(p, t)}</span></a>`).join('')}`;
+  }).join('');
+}
 V.dashboard = () => {
   const P = S.promos, live = P.filter(isLive).sort(byEnd), soon = P.filter(p => state(p) === 'soon').sort(byEnd);
   const expired = P.filter(p => state(p) === 'expired').sort((a, b) => byEnd(b, a)), upcoming = P.filter(p => state(p) === 'upcoming').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const t = today();
-  const todays = P.filter(p => p.status === 'aktif' && !p.used_at && (parts(p.starts_at).date === t || parts(p.ends_at).date === t)).sort(byEnd);
-  const next = live[0];
-  const stat = (n, label, icon, filter) => `<div class="col-6 col-lg-3"><a class="card stat" href="${['expired', 'upcoming'].includes(filter) ? '#/history' : '#/promos?status=' + filter}"><span class="ico">${ic(icon)}</span><div><b>${n}</b><span class="text-secondary small">${label}</span></div></a></div>`;
+  const stat = (n, label, icon, filter, hint) => `<div class="col-6 col-lg-3"><a class="card stat" href="${['expired', 'upcoming'].includes(filter) ? '#/history' : '#/promos?status=' + filter}"><span class="ico">${ic(icon)}</span><div><b>${n}</b><span class="small fw-bold d-block">${label}</span><span class="text-secondary small">${hint}</span></div></a></div>`;
   return {
-    html: `<h1 class="h4 fw-bold mb-3">Halo, ${h(S.user.name.split(' ')[0])}</h1>
+    html: `<h1 class="h4 fw-bold mb-1">Halo, ${h(S.user.name.split(' ')[0])}</h1>
+    <p class="text-secondary mb-3">${keyLabel(t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}. ${live.length ? `Ada <b>${live.length} promo aktif</b> di ${new Set(live.map(p => p.store || '-')).size} toko.` : 'Belum ada promo aktif.'}</p>
     ${S.banners.map(b => `<${b.link ? `a href="${h(b.link)}" target="_blank" rel="noopener"` : 'div'} class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body">${b.image_url ? `<img src="${h(b.image_url)}" alt="" style="width:96px;height:56px;object-fit:cover;border-radius:10px">` : `<span class="logo">${ic('megaphone')}</span>`}<div class="min0"><b>${h(b.title)}</b><div class="small text-secondary">${h(b.subtitle || '')}</div></div></${b.link ? 'a' : 'div'}>`).join('')}
-    <div class="row g-3 mb-3">${stat(live.length, 'Promo aktif', 'ticket-percent', 'live')}${stat(soon.length, 'Segera berakhir', 'hourglass', 'soon')}${stat(expired.length, 'Sudah berakhir', 'calendar-x', 'expired')}${stat(upcoming.length, 'Akan datang', 'calendar-clock', 'upcoming')}</div>
-    <a class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body" href="#/pending"><span class="logo">${ic('package')}</span><div class="min0 flex-grow-1"><b>${S.pending.length} barang belum dipromo</b><div class="small text-secondary">Catat barang atau buatkan promonya</div></div>${ic('chevron-right')}</a>
-    ${next ? `<div class="card hero mb-3"><div class="d-flex justify-content-between flex-wrap gap-3 align-items-center"><div class="min0"><div class="small opacity-75">Paling dekat berakhir</div><a href="#/promo/${next.id}" class="h5 fw-bold text-white d-block mb-1">${h(next.name)}</a><div>${h(place(next))} · ${h(discount(next))}</div></div>${countdown(next, true)}</div></div>`
-        : (P.length ? '' : `<div class="card mb-3">${empty('ticket-percent', 'Belum ada promo', 'Catat promo pertamamu supaya tidak terlewat.', addBtn)}</div>`)}
+    <div class="row g-3 mb-3">${stat(live.length, 'Promo aktif', 'ticket-percent', 'live', 'sedang berjalan')}${stat(soon.length, 'Segera berakhir', 'hourglass', 'soon', 'perlu dicek')}${stat(expired.length, 'Sudah berakhir', 'calendar-x', 'expired', 'lihat di Riwayat')}${stat(upcoming.length, 'Akan datang', 'calendar-clock', 'upcoming', 'belum dimulai')}</div>
+    ${P.length ? '' : `<div class="card mb-3">${empty('ticket-percent', 'Belum ada promo', 'Catat promo pertamamu supaya tidak terlewat.', addBtn)}</div>`}
+    <a class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body" href="#/pending"><span class="logo">${ic('package')}</span><div class="min0 flex-grow-1"><b>${S.pending.length} barang belum dipromo</b><div class="small text-secondary text-break">${S.pending.length ? h(S.pending.slice(0, 3).map(x => x.name).join(', ') + (S.pending.length > 3 ? ', ...' : '')) : 'Catat barang atau buatkan promonya'}</div></div>${ic('chevron-right')}</a>
+    <div class="card p-3 mb-3"><h2 class="h6 fw-bold d-flex align-items-center gap-2">${ic('list-checks')}Yang perlu diperhatikan hari ini</h2>${attention(soon, upcoming, t)}</div>
+    <div class="card p-3 mb-3"><div class="d-flex justify-content-between gap-2"><h2 class="h6 fw-bold d-flex align-items-center gap-2">${ic('store')}Promo aktif per toko</h2><a class="small fw-bold" href="#/promos">Semua</a></div>${byStore(live, t)}</div>
     <div class="row g-3">
-      <div class="col-lg-6">${panel('Promo hari ini', todays, 'Tidak ada promo yang mulai atau berakhir hari ini.')}</div>
-      <div class="col-lg-6">${panel('Segera berakhir', soon, 'Aman, belum ada yang mendesak.', '#/promos?status=soon')}</div>
       <div class="col-lg-8"><div class="card p-3 h-100"><h2 class="h6 fw-bold">Statistik promo bulanan</h2><div style="height:260px"><canvas id="chart" aria-label="Grafik promo per bulan"></canvas></div></div></div>
       <div class="col-lg-4"><div class="card p-3 h-100"><div class="d-flex justify-content-between"><h2 class="h6 fw-bold">Kalender promo</h2><a class="small fw-bold" href="#/calendar">Buka</a></div>${calGrid(t.slice(0, 7), 'month', '', true)}</div></div>
       <div class="col-12"><div class="card p-3"><h2 class="h6 fw-bold d-flex align-items-center gap-2">${ic('sticky-note')}Catatan pengingat</h2>
