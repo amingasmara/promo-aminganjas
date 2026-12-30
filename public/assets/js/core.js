@@ -94,6 +94,8 @@ function itemText(type, r) {
 }
 function discount(p) {
   const v = +p.discount_value, list = p.items || [], upTo = new Set(list.map(r => r.value)).size > 1 ? 'hingga ' : '';
+  // Satu barang: tulis kalimat lengkap dengan nama barang, jumlah, dan satuannya
+  if (list.length === 1 && ['percent', 'amount', 'bogo', 'min_spend'].includes(p.discount_type)) return itemText(p.discount_type, { ...list[0], barcode: '', buy_barcode: '', free_barcode: '' });
   switch (p.discount_type) {
     case 'percent': return `Diskon ${upTo}${v}%`;
     case 'amount': return `Potongan ${upTo}${rupiah(v)}`;

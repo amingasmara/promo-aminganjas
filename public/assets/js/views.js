@@ -15,7 +15,9 @@ function card(p) {
     </div>
     <div class="p-3 d-flex flex-column gap-2 flex-grow-1">
       <div class="d-flex gap-2 align-items-center">${logo(p)}<div class="min0"><a href="#/promo/${p.id}" class="fw-bold d-block text-truncate text-body">${h(p.name)}</a><div class="text-secondary small text-truncate">${h(place(p))} · ${h(c.name)}</div></div></div>
-      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">${pill(p)}<span class="fw-bold" style="color:var(--accent)">${h(discount(p))}</span></div>
+      <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">${pill(p)}<span class="fw-bold text-break" style="color:var(--accent)">${h(discount(p))}</span></div>
+      ${p.items.length > 1 ? `<ul class="small ps-3 m-0 text-break">${p.items.slice(0, 4).map(r => `<li>${h(itemText(p.discount_type, r))}</li>`).join('')}${p.items.length > 4 ? `<li>+${p.items.length - 4} produk lainnya</li>` : ''}</ul>` : ''}
+      <div class="small text-secondary d-flex align-items-center gap-1">${ic('calendar')}${fmt(p.starts_at, false)} – ${fmt(p.ends_at, false)}</div>
       <div class="small d-flex align-items-center gap-1">${ic('clock')}${countdown(p)}</div>
       ${canEnd(p) ? `<button class="btn btn-accent btn-sm mt-auto" data-act="end" data-id="${p.id}">${ic('circle-stop')}Akhiri promo</button>` : p.end_reason ? `<button class="btn btn-soft btn-sm mt-auto" data-act="reopen" data-id="${p.id}">${ic('rotate-ccw')}Aktifkan lagi</button>` : ''}
       <div class="d-flex gap-1${canEnd(p) || p.end_reason ? '' : ' mt-auto'} pt-1">
