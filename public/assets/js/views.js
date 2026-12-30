@@ -40,7 +40,7 @@ const memoRepeat = m => {
 };
 const memoFields = m => `<div class="col-12 col-md-8"><label class="form-label small mb-1 w-100">Judul<input class="form-control mt-1" name="title" maxlength="120" value="${h(m.title || '')}" placeholder="Contoh: Tagih bonus ke sales" autocomplete="off"></label></div>
   <div class="col-12 col-md-4"><label class="form-label small mb-1 w-100">Tanggal tertentu (opsional)<input class="form-control mt-1" type="date" name="due_date" value="${h(m.due_date || '')}"></label></div>
-  <div class="col-12 col-md-8"><div class="small mb-1">Ulangi setiap hari</div><div class="d-flex flex-wrap gap-1">${DAY_NAMES.map((d, i) => `<label class="day-pick"><input type="checkbox" name="day" value="${i + 1}" ${(m.remind_days || '').split(',').includes(String(i + 1)) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></div>
+  <div class="col-12 col-md-8"><div class="small mb-1">Ulangi di hari (opsional)</div><div class="d-flex flex-wrap gap-1">${DAY_NAMES.map((d, i) => `<label class="day-pick"><input type="checkbox" name="day" value="${i + 1}" ${(m.remind_days || '').split(',').includes(String(i + 1)) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></div>
   <div class="col-12 col-md-4"><label class="form-label small mb-1 w-100">Jam notifikasi<input class="form-control mt-1" type="time" name="remind_time" value="${h(m.remind_time || '08:00')}"></label></div>
   <div class="col-12"><label class="form-label small mb-1 w-100">Rincian<textarea class="form-control mt-1" name="body" rows="3" maxlength="2000" placeholder="Nama barang, jumlah, toko, siapa yang dihubungi...">${h(m.body || '')}</textarea></label></div>`;
 const memoDue = d => {
