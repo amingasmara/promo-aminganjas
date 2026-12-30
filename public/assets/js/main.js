@@ -68,7 +68,7 @@ function render(keepScroll = false) {
 
 async function load() {
   const d = await api('data');
-  Object.assign(S, { user: d.user, promos: d.promos, categories: d.categories, banners: d.banners, pending: d.pending, vapid: d.vapid, site: d.site_name, emailEnabled: d.email_enabled });
+  Object.assign(S, { user: d.user, promos: d.promos, categories: d.categories, banners: d.banners, pending: d.pending, memos: d.memos, vapid: d.vapid, site: d.site_name, emailEnabled: d.email_enabled });
 }
 const refresh = async () => { await load(); render(true); };
 
@@ -188,6 +188,7 @@ document.addEventListener('keydown', e => {
   const all = $$(d.p ? '#pendRows input' : '#itemRows input'); (all[all.indexOf(e.target) + 1] || e.target).focus();
 });
 Object.assign(ACT, {
+  async 'memo-del'(el) { if (!confirm('Catatan ini sudah selesai? Catatan akan dihapus.')) return; await api('memo.delete', { id: el.dataset.id }); await done('Catatan selesai'); },
   'pend-row': () => { addPendingRow(); $('#pendRows > :last-child input').focus(); },
   async 'pend-del'(el) { if (!confirm('Hapus barang ini dari daftar?')) return; await api('pending.delete', { id: el.dataset.id }); await done('Barang dihapus'); },
   end: el => {
@@ -250,6 +251,10 @@ const FORMS = {
     if ($('.is-invalid', f)) { $('.is-invalid', f).focus(); return; }
     try { const data = await fd(f); data.set('items', JSON.stringify(hasItems ? readItems() : [])); if (f.discount_type.value !== 'cashback') data.set('discount_value', ''); await api('promo.save', data); closeModal(); await done('Promo disimpan'); }
     catch (e) { Object.entries(e.fields || {}).forEach(([k, m]) => k === 'items' ? $('#itemErr').textContent = m : invalid(k, m)); throw e; }
+  },
+  async memoForm(f) {
+    if (!f.body.value.trim()) return toast('Catatan masih kosong', 'danger');
+    await api('memo.add', { body: f.body.value }); f.reset(); document.activeElement.blur(); await done('Catatan disimpan');
   },
   async pendingForm(f) {
     const data = new FormData(), items = [];

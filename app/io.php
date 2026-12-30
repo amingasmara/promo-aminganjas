@@ -164,7 +164,8 @@ function make_backup(array $user): array
 {
     $out = ['app' => 'promo-reminder', 'version' => 1, 'exported_at' => gmdate('c'), 'prefs' => prefs($user),
         'categories' => rows('SELECT name,color,icon FROM categories WHERE user_id=?', [$user['id']]),
-        'pending' => [], 'promos' => []];
+        'pending' => [], 'promos' => [],
+        'memos' => array_column(rows('SELECT body FROM memos WHERE user_id=? ORDER BY id', [$user['id']]), 'body')];
     $bytes = 0;
     foreach (rows('SELECT p.*, c.name category FROM promos p LEFT JOIN categories c ON c.id=p.category_id WHERE p.user_id=?', [$user['id']]) as $p) {
         $item = array_intersect_key($p, array_flip(BACKUP_FIELDS));
@@ -211,6 +212,8 @@ function restore_backup(array $data, array $user, bool $replace): array
             if ($id && preg_match('/^#[0-9a-fA-F]{6}$/', (string)($c['color'] ?? '')))
                 q('UPDATE categories SET color=?, icon=? WHERE id=? AND user_id=?', [$c['color'], preg_replace('/[^a-z0-9-]/', '', (string)($c['icon'] ?? 'tag')), $id, $uid]);
         }
+        foreach (array_slice((array)($data['memos'] ?? []), 0, 200) as $m)
+            if (is_string($m) && trim($m) !== '' && !val('SELECT 1 FROM memos WHERE user_id=? AND body=?', [$uid, trim($m)])) add_memo($uid, $m);
         foreach (array_slice((array)($data['pending'] ?? []), 0, 3000) as $x) {
             [$name, $barcode, $note, $date, $qty, $unit, $qty2, $unit2] = pending_fields($x, 1);
             if (val('SELECT 1 FROM pending_items WHERE user_id=? AND lower(name)=lower(?) AND barcode=?', [$uid, $name, $barcode])) continue;

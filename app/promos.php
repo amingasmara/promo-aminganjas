@@ -114,6 +114,15 @@ function clear_pending(int $uid, string $ids, string $itemsJson): void
     }
 }
 
+/** Catatan pengingat di dashboard. */
+function add_memo(int $uid, string $body): void
+{
+    $body = trim($body);
+    if ($body === '' || mb_strlen($body) > 500) throw new ApiError('Isi catatan 1 sampai 500 karakter', 422);
+    if ((int)val('SELECT COUNT(*) FROM memos WHERE user_id=?', [$uid]) >= 200) throw new ApiError('Catatan sudah 200. Hapus yang sudah selesai dulu.', 422);
+    q('INSERT INTO memos (user_id,body) VALUES (?,?)', [$uid, $body]);
+}
+
 /** Teks rincian barang untuk export. */
 function items_text(string $type, ?string $json): string
 {

@@ -1,6 +1,6 @@
 'use strict';
 const BODY = document.body;
-const S = { csrf: BODY.dataset.csrf, user: null, promos: [], categories: [], banners: [], rev: null, lastId: null, unread: 0, charts: [] };
+const S = { csrf: BODY.dataset.csrf, user: null, promos: [], categories: [], memos: [], banners: [], rev: null, lastId: null, unread: 0, charts: [] };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
