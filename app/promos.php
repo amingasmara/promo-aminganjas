@@ -5,13 +5,17 @@ const DISCOUNT_TYPES = ['percent' => 'Persentase', 'amount' => 'Potongan harga',
 
 const END_REASONS = ['stock' => 'Barang habis', 'bonus' => 'Bonus habis', 'manual' => 'Diakhiri'];
 
+const UNITS = ['pcs', 'krt', 'dus', 'pak', 'lusin', 'renceng', 'sachet', 'btl', 'kg', 'liter'];
+
 /* Rincian barang per jenis promo: [kolom => 'text' | 'qty' | 'money' | 'value'] */
 const ITEM_FIELDS = [
     'percent' => ['name' => 'text', 'barcode' => 'code', 'value' => 'value'],
     'amount' => ['name' => 'text', 'barcode' => 'code', 'value' => 'value'],
-    'bogo' => ['buy' => 'text', 'buy_barcode' => 'code', 'buy_qty' => 'qty', 'free' => 'text', 'free_barcode' => 'code', 'free_qty' => 'qty'],
-    'min_spend' => ['min' => 'money', 'free' => 'text', 'free_barcode' => 'code', 'free_qty' => 'qty'],
+    'bogo' => ['buy' => 'text', 'buy_barcode' => 'code', 'buy_qty' => 'qty', 'buy_unit' => 'unit', 'free' => 'text', 'free_barcode' => 'code', 'free_qty' => 'qty', 'free_unit' => 'unit'],
+    'min_spend' => ['min' => 'money', 'free' => 'text', 'free_barcode' => 'code', 'free_qty' => 'qty', 'free_unit' => 'unit'],
 ];
+
+function unit_of(string $v): string { return in_array($v, UNITS, true) ? $v : 'pcs'; }
 
 /** Kembalikan daftar baris barang yang sudah dibersihkan, atau lempar pesan kesalahan. */
 function parse_items(string $type, mixed $raw): array
@@ -25,6 +29,7 @@ function parse_items(string $type, mixed $raw): array
         $clean = []; $n = $i + 1;
         foreach ($fields as $k => $kind) {
             $v = is_scalar($row[$k] ?? null) ? trim((string)$row[$k]) : '';
+            if ($kind === 'unit') { $clean[$k] = unit_of($v); continue; }
             $ok = match ($kind) {
                 'text' => $v !== '' && mb_strlen($v) <= 120,
                 'code' => mb_strlen($v) <= 64, // barcode boleh kosong
@@ -40,7 +45,7 @@ function parse_items(string $type, mixed $raw): array
     return $out;
 }
 
-/** Validasi satu barang "belum promo": [name, barcode, note, date_in, qty_left]. */
+/** Validasi satu barang "belum promo": [name, barcode, note, date_in, qty_left, unit, qty_left2, unit2]. */
 function pending_fields(mixed $r, int $n): array
 {
     $v = fn(string $k) => trim((string)(is_array($r) && is_scalar($r[$k] ?? null) ? $r[$k] : ''));
@@ -52,14 +57,15 @@ function pending_fields(mixed $r, int $n): array
         $d = DateTime::createFromFormat('!Y-m-d', $date);
         if (!$d || $d->format('Y-m-d') !== $date) $fail('tanggal masuk tidak valid');
     }
-    $qty = $v('qty_left');
-    if ($qty !== '' && (!ctype_digit($qty) || (int)$qty > 100000000)) $fail('sisa harus angka bulat');
-    return [$v('name'), $v('barcode'), $v('note'), $date === '' ? null : $date, $qty === '' ? null : (int)$qty];
+    $qty = $v('qty_left'); $qty2 = $v('qty_left2');
+    foreach ([$qty, $qty2] as $x) if ($x !== '' && (!ctype_digit($x) || (int)$x > 100000000)) $fail('sisa harus angka bulat');
+    return [$v('name'), $v('barcode'), $v('note'), $date === '' ? null : $date, $qty === '' ? null : (int)$qty, unit_of($v('unit')), $qty2 === '' ? null : (int)$qty2, unit_of($v('unit2'))];
 }
 function pending_out(array $x): array
 {
     return ['id' => (int)$x['id'], 'name' => $x['name'], 'barcode' => $x['barcode'], 'note' => $x['note'], 'date_in' => $x['date_in'],
-        'qty_left' => $x['qty_left'] === null ? null : (int)$x['qty_left'], 'photo_url' => img_url($x['photo']), 'created_at' => iso($x['created_at'])];
+        'qty_left' => $x['qty_left'] === null ? null : (int)$x['qty_left'], 'unit' => $x['unit'], 'qty_left2' => $x['qty_left2'] === null ? null : (int)$x['qty_left2'], 'unit2' => $x['unit2'],
+        'photo_url' => img_url($x['photo']), 'created_at' => iso($x['created_at'])];
 }
 /** Catat barang yang belum dibuatkan promo; barang yang sudah ada di daftar dilewati. Foto baris ke-i: photo_i. */
 function add_pending(int $uid, mixed $list): int
@@ -70,11 +76,11 @@ function add_pending(int $uid, mixed $list): int
     foreach (array_values($list) as $i => $r) $clean[] = pending_fields($r, $i + 1);
     $n = 0; $saved = [];
     try {
-        foreach ($clean as $i => [$name, $barcode, $note, $date, $qty]) {
+        foreach ($clean as $i => [$name, $barcode, $note, $date, $qty, $unit, $qty2, $unit2]) {
             if (val('SELECT 1 FROM pending_items WHERE user_id=? AND lower(name)=lower(?) AND barcode=?', [$uid, $name, $barcode])) continue;
             $photo = handle_upload("photo_$i");
             if ($photo) $saved[] = $photo;
-            q('INSERT INTO pending_items (user_id,name,barcode,note,date_in,qty_left,photo) VALUES (?,?,?,?,?,?,?)', [$uid, $name, $barcode, $note, $date, $qty, $photo]);
+            q('INSERT INTO pending_items (user_id,name,barcode,note,date_in,qty_left,unit,qty_left2,unit2,photo) VALUES (?,?,?,?,?,?,?,?,?,?)', [$uid, $name, $barcode, $note, $date, $qty, $unit, $qty2, $unit2, $photo]);
             $n++;
         }
     } catch (ApiError $e) { foreach ($saved as $f) release_image($f); throw $e; }
@@ -86,7 +92,7 @@ function update_pending(int $uid, array $in): void
     if (!$old) throw new ApiError('Barang tidak ditemukan', 404);
     $f = pending_fields($in, 1);
     $photo = handle_upload('photo') ?? (($in['remove_photo'] ?? '') === '1' ? null : $old['photo']);
-    q('UPDATE pending_items SET name=?, barcode=?, note=?, date_in=?, qty_left=?, photo=? WHERE id=?', [...$f, $photo, $old['id']]);
+    q('UPDATE pending_items SET name=?, barcode=?, note=?, date_in=?, qty_left=?, unit=?, qty_left2=?, unit2=?, photo=? WHERE id=?', [...$f, $photo, $old['id']]);
     if ($photo !== $old['photo']) release_image($old['photo']);
 }
 function delete_pending(int $uid, int $id): void
@@ -113,11 +119,12 @@ function items_text(string $type, ?string $json): string
 {
     $rp = fn($v) => 'Rp' . number_format((float)$v, 0, ',', '.');
     $bc = fn(array $r, string $k) => ($r[$k] ?? '') !== '' ? " [{$r[$k]}]" : '';
+    $u = fn(array $r, string $k) => isset($r[$k]) ? " {$r[$k]}" : '';
     return implode('; ', array_map(fn($r) => match ($type) {
         'percent' => $r['name'] . $bc($r, 'barcode') . ": {$r['value']}%",
         'amount' => $r['name'] . $bc($r, 'barcode') . ': ' . $rp($r['value']),
-        'bogo' => "Beli {$r['buy_qty']} {$r['buy']}" . $bc($r, 'buy_barcode') . " gratis {$r['free_qty']} {$r['free']}" . $bc($r, 'free_barcode'),
-        'min_spend' => 'Belanja ' . $rp($r['min']) . " gratis {$r['free_qty']} {$r['free']}" . $bc($r, 'free_barcode'),
+        'bogo' => "Beli {$r['buy_qty']}" . $u($r, 'buy_unit') . " {$r['buy']}" . $bc($r, 'buy_barcode') . " gratis {$r['free_qty']}" . $u($r, 'free_unit') . " {$r['free']}" . $bc($r, 'free_barcode'),
+        'min_spend' => 'Belanja ' . $rp($r['min']) . " gratis {$r['free_qty']}" . $u($r, 'free_unit') . " {$r['free']}" . $bc($r, 'free_barcode'),
         default => '',
     }, json_decode((string)$json, true) ?: []));
 }

@@ -84,12 +84,12 @@ const place = p => [p.store, p.merchant].filter(Boolean).join(' · ');
 const cat = id => S.categories.find(c => +c.id === +id) || { name: 'Tanpa kategori', color: '#6D4AFF', icon: 'tag' };
 const rupiah = n => 'Rp' + Number(n).toLocaleString('id-ID');
 function itemText(type, r) {
-  const bc = k => r[k] ? ` [${r[k]}]` : '';
+  const bc = k => r[k] ? ` [${r[k]}]` : '', qty = k => r[k + '_qty'] + (r[k + '_unit'] ? ' ' + r[k + '_unit'] : '');
   switch (type) {
     case 'percent': return `${r.name}${bc('barcode')}: diskon ${r.value}%`;
     case 'amount': return `${r.name}${bc('barcode')}: potongan ${rupiah(r.value)}`;
-    case 'bogo': return `Beli ${r.buy_qty} ${r.buy}${bc('buy_barcode')}, gratis ${r.free_qty} ${r.free}${bc('free_barcode')}`;
-    default: return `Belanja ${rupiah(r.min)}, gratis ${r.free_qty} ${r.free}${bc('free_barcode')}`;
+    case 'bogo': return `Beli ${qty('buy')} ${r.buy}${bc('buy_barcode')}, gratis ${qty('free')} ${r.free}${bc('free_barcode')}`;
+    default: return `Belanja ${rupiah(r.min)}, gratis ${qty('free')} ${r.free}${bc('free_barcode')}`;
   }
 }
 function discount(p) {
@@ -100,7 +100,7 @@ function discount(p) {
     case 'cashback': return `Cashback ${v <= 100 ? v + '%' : rupiah(v)}`;
     case 'free_shipping': return 'Gratis ongkir';
     case 'min_spend': return `Belanja ${list.length > 1 ? 'mulai ' : ''}${rupiah(v)} gratis barang`;
-    default: return list.length === 1 ? `Beli ${list[0].buy_qty} gratis ${list[0].free_qty}` : list.length ? `Beli gratis (${list.length} produk)` : 'Beli 1 gratis 1';
+    default: return list.length === 1 ? `Beli ${[list[0].buy_qty, list[0].buy_unit].filter(Boolean).join(' ')} gratis ${[list[0].free_qty, list[0].free_unit].filter(Boolean).join(' ')}` : list.length ? `Beli gratis (${list.length} produk)` : 'Beli 1 gratis 1';
   }
 }
 function cdParts(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]; }

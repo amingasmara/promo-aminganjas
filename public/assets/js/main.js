@@ -255,7 +255,7 @@ const FORMS = {
     const data = new FormData(), items = [];
     for (const row of $$('#pendRows > div', f)) {
       const item = Object.fromEntries($$('[data-p]', row).map(i => [i.dataset.p, i.value.trim()])), photo = $('[type=file]', row).files[0];
-      if (!item.name && !item.barcode && !item.note && !item.qty_left && !photo) continue;
+      if (!item.name && !item.barcode && !item.note && !item.qty_left && !item.qty_left2 && !photo) continue;
       if (!item.name) return toast('Nama barang wajib diisi', 'danger');
       if (photo) data.set('photo_' + items.length, await shrink(photo));
       items.push(item);

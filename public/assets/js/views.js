@@ -290,11 +290,13 @@ function promoForm(p) {
 }
 
 /* ---------- Baris barang pada form promo ---------- */
+const UNITS = ['pcs', 'krt', 'dus', 'pak', 'lusin', 'renceng', 'sachet', 'btl', 'kg', 'liter'];
+const unitOptions = v => UNITS.map(u => `<option${u === v ? ' selected' : ''}>${u}</option>`).join('');
 const ITEM_COLS = {
   percent: ['Barang yang didiskon', [['name', 'Nama barang', 'col-12'], ['barcode', 'Barcode (opsional)', 'col-8'], ['value', 'Diskon %', 'col-4', 'min="0.01" max="100" step="any"']]],
   amount: ['Barang yang didiskon', [['name', 'Nama barang', 'col-12'], ['barcode', 'Barcode (opsional)', 'col-7'], ['value', 'Potongan Rp', 'col-5', 'min="1" step="any"']]],
-  bogo: ['Beli apa, gratis apa', [['buy', 'Beli barang', 'col-12'], ['buy_barcode', 'Barcode barang dibeli (opsional)', 'col-8'], ['buy_qty', 'Jumlah', 'col-4', 'min="1" step="1"'], ['free', 'Gratis barang', 'col-12'], ['free_barcode', 'Barcode barang gratis (opsional)', 'col-8'], ['free_qty', 'Jumlah', 'col-4', 'min="1" step="1"']]],
-  min_spend: ['Total belanja, gratis apa', [['min', 'Minimal total belanja (Rp)', 'col-12', 'min="1" step="any"'], ['free', 'Gratis barang', 'col-12'], ['free_barcode', 'Barcode barang gratis (opsional)', 'col-8'], ['free_qty', 'Jumlah', 'col-4', 'min="1" step="1"']]],
+  bogo: ['Beli apa, gratis apa', [['buy', 'Beli barang', 'col-12'], ['buy_barcode', 'Barcode barang dibeli (opsional)', 'col-12'], ['buy_qty', 'Jumlah', 'col-6', 'min="1" step="1"'], ['buy_unit', 'Satuan', 'col-6'], ['free', 'Gratis barang', 'col-12'], ['free_barcode', 'Barcode barang gratis (opsional)', 'col-12'], ['free_qty', 'Jumlah', 'col-6', 'min="1" step="1"'], ['free_unit', 'Satuan', 'col-6']]],
+  min_spend: ['Total belanja, gratis apa', [['min', 'Minimal total belanja (Rp)', 'col-12', 'min="1" step="any"'], ['free', 'Gratis barang', 'col-12'], ['free_barcode', 'Barcode barang gratis (opsional)', 'col-12'], ['free_qty', 'Jumlah', 'col-6', 'min="1" step="1"'], ['free_unit', 'Satuan', 'col-6']]],
 };
 const NUM_COLS = ['value', 'buy_qty', 'free_qty', 'min'];
 const readItems = () => $$('#itemRows [data-row]').map(row => Object.fromEntries($$('[data-k]', row).map(i => [i.dataset.k, i.value.trim()])));
@@ -312,7 +314,7 @@ function showItems() {
 function addItem(data = {}) {
   const cols = ITEM_COLS[S.itemType][1], row = document.createElement('div');
   row.className = 'border rounded-3 p-2'; row.dataset.row = '';
-  row.innerHTML = `<div class="row g-2">${cols.map(([k, label, col, custom]) => { const bar = k.endsWith('barcode'), attr = custom || (bar ? 'maxlength="64" autocomplete="off"' : 'maxlength="120"'); return `<div class="${col}"><input class="form-control" data-k="${k}" type="${NUM_COLS.includes(k) ? 'number' : 'text'}" ${attr} ${bar ? '' : 'required'} placeholder="${label}" aria-label="${label}" value="${h(data[k] ?? (k.endsWith('_qty') ? 1 : ''))}"></div>`; }).join('')}</div>
+  row.innerHTML = `<div class="row g-2">${cols.map(([k, label, col, custom]) => { if (k.endsWith('_unit')) return `<div class="${col}"><select class="form-select" data-k="${k}" aria-label="${label}">${unitOptions(data[k])}</select></div>`; const bar = k.endsWith('barcode'), attr = custom || (bar ? 'maxlength="64" autocomplete="off"' : 'maxlength="120"'); return `<div class="${col}"><input class="form-control" data-k="${k}" type="${NUM_COLS.includes(k) ? 'number' : 'text'}" ${attr} ${bar ? '' : 'required'} placeholder="${label}" aria-label="${label}" value="${h(data[k] ?? (k.endsWith('_qty') ? 1 : ''))}"></div>`; }).join('')}</div>
     <button type="button" class="btn btn-link btn-sm text-danger p-0 mt-1" data-act="item-del">Hapus baris</button>`;
   $('#itemRows').append(row);
 }
@@ -323,13 +325,19 @@ V.pending = () => ({
   <form id="pendingForm" class="card p-3 mb-3" novalidate><div id="pendRows" class="d-grid gap-2">${pendingRow()}</div>
     <div class="d-flex gap-2 mt-2 flex-wrap"><button type="button" class="btn btn-soft" data-act="pend-row">${ic('plus')}Tambah produk</button><button class="btn btn-primary ms-auto">${ic('save')}Catat</button></div></form>
   ${S.pending.length ? `<div class="d-flex justify-content-between align-items-center gap-2 mb-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="pendAll"><label class="form-check-label" for="pendAll">Pilih semua (${S.pending.length})</label></div><button class="btn btn-accent" data-act="pend-promo">${ic('ticket-percent')}Buat promo</button></div>
-  <div class="card px-3">${S.pending.map(x => `<div class="row-item"><input class="form-check-input flex-shrink-0" type="checkbox" data-pick value="${x.id}" aria-label="Pilih ${h(x.name)}">${x.photo_url ? `<a href="${h(x.photo_url)}" target="_blank" rel="noopener"><img class="logo" src="${h(x.photo_url)}" alt="Foto ${h(x.name)}" loading="lazy" style="object-fit:cover"></a>` : `<span class="logo">${ic('package')}</span>`}<div class="min0 flex-grow-1"><div class="fw-bold text-break">${h(x.name)}</div><div class="small">${[x.date_in && 'Masuk ' + keyLabel(x.date_in, { day: 'numeric', month: 'short', year: 'numeric' }), x.qty_left !== null && 'Sisa ' + x.qty_left].filter(Boolean).map(h).join(' · ')}</div><div class="small text-secondary text-break">${[x.barcode, x.note].filter(Boolean).map(h).join(' · ')}</div></div><div class="d-flex flex-column flex-sm-row gap-1"><button class="btn btn-soft btn-sm" data-act="pend-promo" data-id="${x.id}">Promo</button><button class="btn btn-soft btn-sm" data-act="pend-edit" data-id="${x.id}" aria-label="Edit">${ic('pencil')}</button><button class="btn btn-soft btn-sm" data-act="pend-del" data-id="${x.id}" aria-label="Hapus">${ic('trash-2')}</button></div></div>`).join('')}</div>`
+  <div class="card px-3">${S.pending.map(x => `<div class="row-item"><input class="form-check-input flex-shrink-0" type="checkbox" data-pick value="${x.id}" aria-label="Pilih ${h(x.name)}">${x.photo_url ? `<a href="${h(x.photo_url)}" target="_blank" rel="noopener"><img class="logo" src="${h(x.photo_url)}" alt="Foto ${h(x.name)}" loading="lazy" style="object-fit:cover"></a>` : `<span class="logo">${ic('package')}</span>`}<div class="min0 flex-grow-1"><div class="fw-bold text-break">${h(x.name)}</div><div class="small">${[x.date_in && 'Masuk ' + keyLabel(x.date_in, { day: 'numeric', month: 'short', year: 'numeric' }), stockText(x)].filter(Boolean).map(h).join(' · ')}</div><div class="small text-secondary text-break">${[x.barcode, x.note].filter(Boolean).map(h).join(' · ')}</div></div><div class="d-flex flex-column flex-sm-row gap-1"><button class="btn btn-soft btn-sm" data-act="pend-promo" data-id="${x.id}">Promo</button><button class="btn btn-soft btn-sm" data-act="pend-edit" data-id="${x.id}" aria-label="Edit">${ic('pencil')}</button><button class="btn btn-soft btn-sm" data-act="pend-del" data-id="${x.id}" aria-label="Hapus">${ic('trash-2')}</button></div></div>`).join('')}</div>`
       : `<div class="card">${empty('package', 'Belum ada barang', 'Catat barang yang belum dibuatkan promo di form atas.')}</div>`}`
 });
+function stockText(x) {
+  const parts = [[x.qty_left, x.unit], [x.qty_left2, x.unit2]].filter(([n]) => n !== null).map(a => a.join(' '));
+  return parts.length ? 'Sisa ' + parts.join(' dan ') : '';
+}
 function pendingFields(x, attr) {
   const f = (k, label, col, more, val) => `<div class="${col}"><label class="form-label small mb-1 w-100">${label}<input class="form-control mt-1" ${attr(k)} value="${h(val ?? '')}" autocomplete="off" ${more}></label></div>`;
+  const sel = (k, label, val) => `<div class="col-5 col-md-2"><label class="form-label small mb-1 w-100">${label}<select class="form-select mt-1" ${attr(k)}>${unitOptions(val)}</select></label></div>`;
   return f('name', 'Nama barang *', 'col-12 col-md-5', 'maxlength="120"', x.name) + f('barcode', 'Barcode', 'col-12 col-md-3', 'maxlength="64"', x.barcode) + f('note', 'Catatan', 'col-12 col-md-4', 'maxlength="200"', x.note)
-    + f('date_in', 'Tanggal masuk', 'col-7 col-md-4', 'type="date"', x.date_in) + f('qty_left', 'Sisa', 'col-5 col-md-3', 'type="number" min="0" step="1" inputmode="numeric"', x.qty_left);
+    + f('date_in', 'Tanggal masuk', 'col-7 col-md-4', 'type="date"', x.date_in) + f('qty_left', 'Sisa', 'col-7 col-md-2', 'type="number" min="0" step="1" inputmode="numeric"', x.qty_left) + sel('unit', 'Satuan', x.unit)
+    + f('qty_left2', 'Sisa tambahan (opsional)', 'col-7 col-md-2', 'type="number" min="0" step="1" inputmode="numeric"', x.qty_left2) + sel('unit2', 'Satuan', x.unit2);
 }
 const photoInput = attr => `<div class="col-12 col-md-5"><label class="form-label small mb-1 w-100">Foto barang<input class="form-control mt-1" type="file" accept="image/jpeg,image/png,image/webp,image/gif" ${attr}></label></div>`;
 function pendingRow() {
