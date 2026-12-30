@@ -107,7 +107,7 @@ try {
                     'categories' => rows('SELECT * FROM categories WHERE user_id IS NULL OR user_id=? ORDER BY user_id IS NOT NULL, id', [$uid]),
                     'banners' => array_map(fn($b) => ['title' => $b['title'], 'subtitle' => $b['subtitle'], 'link' => $b['link'], 'image_url' => img_url($b['image'])], rows('SELECT * FROM banners WHERE is_active=1 ORDER BY id DESC LIMIT 5')),
                     'pending' => array_map('pending_out', rows('SELECT * FROM pending_items WHERE user_id=? ORDER BY id DESC', [$uid])),
-                    'memos' => array_map(fn($m) => ['id' => (int)$m['id'], 'body' => $m['body'], 'created_at' => iso($m['created_at'])], rows('SELECT id,body,created_at FROM memos WHERE user_id=? ORDER BY id DESC', [$uid])),
+                    'memos' => array_map(fn($m) => ['id' => (int)$m['id'], 'title' => $m['title'], 'body' => $m['body'], 'due_date' => $m['due_date'], 'created_at' => iso($m['created_at'])], rows('SELECT id,title,body,due_date,created_at FROM memos WHERE user_id=? ORDER BY due_date IS NULL, due_date, id DESC', [$uid])),
                     'vapid' => $CONFIG['vapid']['public'],
                     'site_name' => setting('site_name', 'Promo Reminder'),
                     'email_enabled' => setting('email_enabled', '0') === '1',
@@ -170,7 +170,11 @@ try {
                 $out = ['ok' => true]; break;
             case 'memo.add':
                 require_post($post);
-                add_memo($uid, $s('body'));
+                add_memo($uid, $in);
+                $out = ['ok' => true]; break;
+            case 'memo.update':
+                require_post($post);
+                update_memo($uid, $in);
                 $out = ['ok' => true]; break;
             case 'memo.delete':
                 require_post($post);

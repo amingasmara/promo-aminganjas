@@ -114,13 +114,31 @@ function clear_pending(int $uid, string $ids, string $itemsJson): void
     }
 }
 
-/** Catatan pengingat di dashboard. */
-function add_memo(int $uid, string $body): void
+/** Catatan pengingat di dashboard: [judul, rincian, tanggal ingat]. */
+function memo_fields(mixed $r): array
 {
-    $body = trim($body);
-    if ($body === '' || mb_strlen($body) > 500) throw new ApiError('Isi catatan 1 sampai 500 karakter', 422);
-    if ((int)val('SELECT COUNT(*) FROM memos WHERE user_id=?', [$uid]) >= 200) throw new ApiError('Catatan sudah 200. Hapus yang sudah selesai dulu.', 422);
-    q('INSERT INTO memos (user_id,body) VALUES (?,?)', [$uid, $body]);
+    $v = fn(string $k) => trim((string)(is_array($r) && is_scalar($r[$k] ?? null) ? $r[$k] : ''));
+    $title = $v('title'); $body = str_replace("\r\n", "\n", $v('body')); $date = $v('due_date');
+    if ($title === '' && $body === '') throw new ApiError('Isi judul catatan', 422);
+    if (mb_strlen($title) > 120) throw new ApiError('Judul maksimal 120 karakter', 422);
+    if (mb_strlen($body) > 2000) throw new ApiError('Rincian maksimal 2000 karakter', 422);
+    if ($date !== '') {
+        $d = DateTime::createFromFormat('!Y-m-d', $date);
+        if (!$d || $d->format('Y-m-d') !== $date) throw new ApiError('Tanggal tidak valid', 422);
+    }
+    return [$title, $body, $date === '' ? null : $date];
+}
+function add_memo(int $uid, mixed $in): void
+{
+    $f = memo_fields($in);
+    if ((int)val('SELECT COUNT(*) FROM memos WHERE user_id=?', [$uid]) >= 200) throw new ApiError('Catatan sudah 200. Hapus yang sudah tidak perlu dulu.', 422);
+    q('INSERT INTO memos (user_id,title,body,due_date) VALUES (?,?,?,?)', [$uid, ...$f]);
+}
+function update_memo(int $uid, array $in): void
+{
+    $id = (int)($in['id'] ?? 0);
+    if (!val('SELECT 1 FROM memos WHERE id=? AND user_id=?', [$id, $uid])) throw new ApiError('Catatan tidak ditemukan', 404);
+    q('UPDATE memos SET title=?, body=?, due_date=? WHERE id=? AND user_id=?', [...memo_fields($in), $id, $uid]);
 }
 
 /** Teks rincian barang untuk export. */

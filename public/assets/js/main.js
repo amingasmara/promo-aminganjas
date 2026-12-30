@@ -188,7 +188,8 @@ document.addEventListener('keydown', e => {
   const all = $$(d.p ? '#pendRows input' : '#itemRows input'); (all[all.indexOf(e.target) + 1] || e.target).focus();
 });
 Object.assign(ACT, {
-  async 'memo-del'(el) { if (!confirm('Catatan ini sudah selesai? Catatan akan dihapus.')) return; await api('memo.delete', { id: el.dataset.id }); await done('Catatan selesai'); },
+  'memo-edit': el => memoEdit(S.memos.find(x => x.id === +el.dataset.id)),
+  async 'memo-del'(el) { if (!confirm('Hapus catatan ini?')) return; await api('memo.delete', { id: el.dataset.id }); await done('Catatan dihapus'); },
   'pend-row': () => { addPendingRow(); $('#pendRows > :last-child input').focus(); },
   async 'pend-del'(el) { if (!confirm('Hapus barang ini dari daftar?')) return; await api('pending.delete', { id: el.dataset.id }); await done('Barang dihapus'); },
   end: el => {
@@ -253,9 +254,10 @@ const FORMS = {
     catch (e) { Object.entries(e.fields || {}).forEach(([k, m]) => k === 'items' ? $('#itemErr').textContent = m : invalid(k, m)); throw e; }
   },
   async memoForm(f) {
-    if (!f.body.value.trim()) return toast('Catatan masih kosong', 'danger');
-    await api('memo.add', { body: f.body.value }); f.reset(); document.activeElement.blur(); await done('Catatan disimpan');
+    if (!f.elements.title.value.trim()) return toast('Isi judul catatan', 'danger');
+    await api('memo.add', obj(f)); f.reset(); document.activeElement.blur(); await done('Catatan disimpan');
   },
+  async memoEditForm(f) { await api('memo.update', obj(f)); closeModal(); await done('Catatan diperbarui'); },
   async pendingForm(f) {
     const data = new FormData(), items = [];
     for (const row of $$('#pendRows > div', f)) {

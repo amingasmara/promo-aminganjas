@@ -31,6 +31,18 @@ const grid = (list, emptyHtml) => list.length ? `<div class="row g-3">${list.map
 const miniRow = p => `<a class="row-item" href="#/promo/${p.id}">${logo(p)}<div class="min0 flex-grow-1"><div class="fw-bold text-truncate">${h(p.name)}</div><div class="small text-secondary text-truncate">${h(place(p))} · ${h(discount(p))}</div></div><div class="small text-end">${countdown(p)}</div></a>`;
 const panel = (title, list, msg, href) => `<div class="card p-3 h-100"><div class="d-flex justify-content-between"><h2 class="h6 fw-bold">${title}</h2>${href ? `<a class="small fw-bold" href="${href}">Semua</a>` : ''}</div>${list.length ? list.slice(0, 5).map(miniRow).join('') : `<div class="text-secondary small py-3 text-center">${msg}</div>`}</div>`;
 
+/* ---------- Catatan pengingat ---------- */
+const memoFields = m => `<div class="col-12 col-md-8"><label class="form-label small mb-1 w-100">Judul<input class="form-control mt-1" name="title" maxlength="120" value="${h(m.title || '')}" placeholder="Contoh: Tagih bonus ke sales" autocomplete="off"></label></div>
+  <div class="col-12 col-md-4"><label class="form-label small mb-1 w-100">Tanggal diingat (opsional)<input class="form-control mt-1" type="date" name="due_date" value="${h(m.due_date || '')}"></label></div>
+  <div class="col-12"><label class="form-label small mb-1 w-100">Rincian<textarea class="form-control mt-1" name="body" rows="3" maxlength="2000" placeholder="Nama barang, jumlah, toko, siapa yang dihubungi...">${h(m.body || '')}</textarea></label></div>`;
+const memoDue = d => {
+  const label = keyLabel(d, { day: 'numeric', month: 'short', year: 'numeric' }), t = today();
+  return d === t ? `<span class="pill st-soon">Hari ini</span>` : d < t ? `<span class="pill st-expired">Terlewat ${h(label)}</span>` : `<span class="pill st-upcoming">Ingat ${h(label)}</span>`;
+};
+function memoEdit(m) {
+  openModal(`${modalHead('Edit catatan')}<form id="memoEditForm" class="d-flex flex-column min-vh-0 overflow-hidden" novalidate><div class="modal-body"><div class="row g-2"><input type="hidden" name="id" value="${m.id}">${memoFields(m)}</div></div><div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary">${ic('save')}Simpan</button></div></form>`);
+}
+
 /* ---------- Dashboard ---------- */
 V.dashboard = () => {
   const P = S.promos, live = P.filter(isLive).sort(byEnd), soon = P.filter(p => state(p) === 'soon').sort(byEnd);
@@ -43,8 +55,8 @@ V.dashboard = () => {
     html: `<h1 class="h4 fw-bold mb-3">Halo, ${h(S.user.name.split(' ')[0])}</h1>
     ${S.banners.map(b => `<${b.link ? `a href="${h(b.link)}" target="_blank" rel="noopener"` : 'div'} class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body">${b.image_url ? `<img src="${h(b.image_url)}" alt="" style="width:96px;height:56px;object-fit:cover;border-radius:10px">` : `<span class="logo">${ic('megaphone')}</span>`}<div class="min0"><b>${h(b.title)}</b><div class="small text-secondary">${h(b.subtitle || '')}</div></div></${b.link ? 'a' : 'div'}>`).join('')}
     <div class="card p-3 mb-3"><h2 class="h6 fw-bold d-flex align-items-center gap-2">${ic('sticky-note')}Catatan pengingat</h2>
-      <form id="memoForm" class="d-flex gap-2" novalidate><textarea class="form-control" name="body" rows="1" maxlength="500" placeholder="Tulis hal yang perlu diingat..." aria-label="Catatan baru"></textarea><button class="btn btn-primary">${ic('plus')}Simpan</button></form>
-      ${S.memos.map(m => `<div class="row-item"><div class="min0 flex-grow-1"><div class="text-break" style="white-space:pre-line">${h(m.body)}</div><div class="small text-secondary">${fmt(m.created_at)}</div></div><button class="btn btn-soft btn-sm" data-act="memo-del" data-id="${m.id}" aria-label="Selesai">${ic('check')}Selesai</button></div>`).join('')}
+      <form id="memoForm" class="row g-2" novalidate>${memoFields({})}<div class="col-12 d-flex justify-content-end"><button class="btn btn-primary">${ic('plus')}Simpan catatan</button></div></form>
+      ${S.memos.map(m => `<div class="row-item align-items-start flex-wrap"><div class="min0 flex-grow-1">${m.title ? `<div class="fw-bold text-break">${h(m.title)}</div>` : ''}${m.body ? `<div class="text-break" style="white-space:pre-line">${h(m.body)}</div>` : ''}<div class="small text-secondary mt-1">${m.due_date ? memoDue(m.due_date) + ' · ' : ''}Dicatat ${fmt(m.created_at)}</div></div><div class="d-flex gap-1"><button class="btn btn-soft btn-sm" data-act="memo-edit" data-id="${m.id}">${ic('pencil')}Edit</button><button class="btn btn-outline-danger btn-sm" data-act="memo-del" data-id="${m.id}">${ic('trash-2')}Hapus</button></div></div>`).join('')}
     </div>
     <div class="row g-3 mb-3">${stat(live.length, 'Promo aktif', 'ticket-percent', 'live')}${stat(soon.length, 'Segera berakhir', 'hourglass', 'soon')}${stat(expired.length, 'Sudah berakhir', 'calendar-x', 'expired')}${stat(upcoming.length, 'Akan datang', 'calendar-clock', 'upcoming')}</div>
     <a class="card d-flex flex-row align-items-center gap-3 p-3 mb-3 text-body" href="#/pending"><span class="logo">${ic('package')}</span><div class="min0 flex-grow-1"><b>${S.pending.length} barang belum dipromo</b><div class="small text-secondary">Catat barang atau buatkan promonya</div></div>${ic('chevron-right')}</a>
