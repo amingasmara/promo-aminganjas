@@ -220,13 +220,24 @@ document.addEventListener('click', async e => {
 
 /* ---------- Form ---------- */
 /* Perkecil gambar di browser sebelum diunggah (maks sisi 1280 px) */
+/** Kompres foto di perangkat sebelum diunggah: sisi terpanjang maks 1280 px, target sekitar 150 KB. */
 async function shrink(file) {
-  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 200 * 1024) return file;
-  const bmp = await createImageBitmap(file), k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const blob = await new Promise(r => c.toBlob(r, 'image/webp', .82));
-  return blob && blob.size < file.size ? new File([blob], 'gambar.webp', { type: blob.type }) : file;
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 60 * 1024) return file;
+  const bmp = await createImageBitmap(file);
+  let side = Math.min(1280, Math.max(bmp.width, bmp.height)), blob = null;
+  for (const q of [.82, .72, .62, .62]) {
+    const k = side / Math.max(bmp.width, bmp.height), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const enc = type => new Promise(r => c.toBlob(r, type, q));
+    blob = await enc('image/webp');
+    if (blob?.type !== 'image/webp') blob = await enc('image/jpeg'); // peramban tanpa dukungan WebP
+    if (blob && blob.size <= 150 * 1024) break;
+    if (q === .62) side = Math.round(side * .8);
+  }
+  bmp.close();
+  return blob && blob.size < file.size ? new File([blob], blob.type === 'image/webp' ? 'gambar.webp' : 'gambar.jpg', { type: blob.type }) : file;
 }
 async function fd(f) {
   const data = new FormData(f);
